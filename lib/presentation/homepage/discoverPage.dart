@@ -19,75 +19,111 @@ class _DiscoverPageState extends State<DiscoverPage> {
   List<Map<String, dynamic>> destinations = [];
   bool _isLoading = true;
 
+  // 🔹 Paging variables
+  int _currentPage = 0;
+  final int _pageSize = 10;
+  bool _isFetchingMore = false;
+
+  // 🔹 Scroll controller
+  final ScrollController _scrollController = ScrollController();
+
   @override
   void initState() {
     super.initState();
+
     _loadDestinations();
+
+    // Add listener for infinite scroll
+    _scrollController.addListener(() {
+      if (_scrollController.position.pixels >=
+              _scrollController.position.maxScrollExtent - 200 &&
+          !_isFetchingMore &&
+          !_isLoading) {
+        _fetchMoreDestinations();
+      }
+    });
   }
 
-  Future<void> _loadDestinations() async {
-  final prefs = await SharedPreferences.getInstance();
-  final token = prefs.getString('authToken');
+  Future<void> _loadDestinations({bool append = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('authToken');
 
-  final url = Uri.parse('http://167.172.73.168:8081/api/location/list?page=0&size=100');
-  try {
-    final response = await http.get(
-      url,
-      headers: {
-        'Content-Type': 'application/json',
-        'Cookie': 'active=false; token=$token',
-      },
-    );
+    final url = Uri.parse(
+        'http://167.172.73.168:8081/api/location/list?page=$_currentPage&size=$_pageSize');
+    try {
+      final response = await http.get(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cookie': 'active=false; token=$token',
+        },
+      );
 
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body);
-      final List dataList = json['dataList'] ?? [];
-      final List<Map<String, dynamic>> loaded = [];
+      if (response.statusCode == 200) {
+        final json = jsonDecode(response.body);
+        final List dataList = json['dataList'] ?? [];
+        final List<Map<String, dynamic>> loaded = [];
 
-      for (var location in dataList) {
-        final imageList = location['images'];
-        final imageId = (imageList != null && imageList.isNotEmpty) ? imageList.first : null;
+        for (var location in dataList) {
+          final imageList = location['images'];
+          final imageId =
+              (imageList != null && imageList.isNotEmpty) ? imageList.first : null;
 
-        Uint8List? imageBytes;
-        if (imageId != null) {
-          final imageResp = await http.get(
-            Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Cookie': 'active=false; token=$token',
-            },
-          );
-          if (imageResp.statusCode == 200) {
-            imageBytes = imageResp.bodyBytes;
-          } else {
-            print("❌ Image fetch failed: ${imageResp.statusCode}");
+          Uint8List? imageBytes;
+          if (imageId != null) {
+            final imageResp = await http.get(
+              Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
+              headers: {
+                'Content-Type': 'application/json',
+                'Cookie': 'active=false; token=$token',
+              },
+            );
+            if (imageResp.statusCode == 200) {
+              imageBytes = imageResp.bodyBytes;
+            }
           }
+
+          loaded.add({
+            'id': location['id'],
+            'name': location['name'],
+            'description': location['description'],
+            'imageBytes': imageBytes,
+            'interest': location['interest'],
+          });
         }
 
-        loaded.add({
-          'id': location['id'],
-          'name': location['name'],
-          'description': location['description'],
-          'imageBytes': imageBytes, // Save bytes, not URL
-          'interest': location['interest'],
+        if (!mounted) return;
+        setState(() {
+          if (append) {
+            destinations.addAll(loaded);
+          } else {
+            destinations = loaded;
+          }
+          _isLoading = false;
+          _isFetchingMore = false;
+        });
+      } else {
+        print('❌ Failed to load destinations');
+        setState(() {
+          _isLoading = false;
+          _isFetchingMore = false;
         });
       }
-
-      if (!mounted) return;
+    } catch (e) {
+      print('❌ Error: $e');
       setState(() {
-        destinations = loaded;
         _isLoading = false;
+        _isFetchingMore = false;
       });
-    } else {
-      print('❌ Failed to load destinations');
-      setState(() => _isLoading = false);
     }
-  } catch (e) {
-    print('❌ Error: $e');
-    setState(() => _isLoading = false);
   }
-}
 
+  // 🔹 Fetch next page
+  Future<void> _fetchMoreDestinations() async {
+    _isFetchingMore = true;
+    _currentPage++;
+    await _loadDestinations(append: true);
+  }
 
   String _getFallbackImage(String? interest) {
     switch (interest?.toLowerCase()) {
@@ -133,6 +169,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
               : Padding(
                   padding: const EdgeInsets.all(12),
                   child: GridView.builder(
+                    controller: _scrollController,
                     itemCount: destinations.length,
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
@@ -176,7 +213,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
                                 child: Container(
                                   width: double.infinity,
                                   color: Colors.black.withOpacity(0.4),
-                                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 8, horizontal: 8),
                                   child: Text(
                                     item['name'],
                                     style: const TextStyle(
@@ -186,15 +224,15 @@ class _DiscoverPageState extends State<DiscoverPage> {
                                     ),
                                     textAlign: TextAlign.center,
                                     softWrap: true,
-                                    ),
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        );
-                      },
-                  )
+                        ),
+                      );
+                    },
+                  ),
                 ),
     );
   }

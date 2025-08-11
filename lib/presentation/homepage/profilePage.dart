@@ -18,7 +18,9 @@ class ProfilePageScreen extends StatefulWidget{
 }
 
 class _ProfilePageScreenState extends State<ProfilePageScreen>{
-  late String username; late String style; late String password; late String interest;
+  // late String username; late String style; late String password; late String interest;
+  String username = ''; String style = ''; String password = ''; String interest = ''; 
+
   File? _pickedImage;
   String profileImageUrl = 'http://167.172.73.168:8081/api/logo/fetch'; // default fetch URL
   final ImagePicker _picker = ImagePicker();
@@ -253,7 +255,7 @@ Future<void> updateProfileToBackend(Map<String, dynamic> updatedFields) async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('authToken');
 
-    final updatedProfile = Map<String, dynamic>.from(widget.userProfile);
+    final updatedProfile = Map<String, dynamic>.from(userProfile);
     updatedProfile.addAll(updatedFields);
     updatedProfile['updatedAt'] = DateTime.now().toIso8601String();
     // Force overwrite style when interest changes
@@ -291,7 +293,6 @@ Future<void> updateProfileToBackend(Map<String, dynamic> updatedFields) async {
           title: 'Success',
           desc: 'Profile updated successfully!',
           btnOkOnPress: () async {
-            await _fetchLatestProfile();
             setState(() {
               username = userProfile['username'] ?? '';
               interest = userProfile['interests'] ?? '';
@@ -317,6 +318,7 @@ Future<void> updateProfileToBackend(Map<String, dynamic> updatedFields) async {
         ).show();
     }
   }
+  bool isLoading = true;
 Future<void> _fetchLatestProfile() async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
@@ -338,16 +340,20 @@ Future<void> _fetchLatestProfile() async {
       style = userProfile['style'] ?? '';
       budget = double.tryParse(userProfile['budget']?.toString() ?? '0') ?? 0;
       budgetType = userProfile['budgetType'] ?? 'Budget';
+      isLoading = false;
     });
   } else {
     print("❌ Failed to fetch profile: ${response.statusCode}");
+    setState(() => isLoading = false);
   }
 }
 
 @override
 void initState() {
   super.initState();
-  _initializeProfileData(widget.userProfile);
+  // _initializeProfileData(widget.userProfile);
+  _fetchLatestProfile(); // Always fetch the latest from backend
+  _checkProfileImage();
 }
 
 
@@ -407,13 +413,13 @@ final Map<String, Map<String, List<String>>> styleOptions = {
     "Preferred Types": [
       "Hangout",
       "Nature",
-      "River / Sunset Cruise",
+      "Sport / Physical",
       "Shopping"
     ],
     "Pace Preference": [
-      "Slow & Relaxed",
-      "Balanced",
-      "Planned but Flexible"
+      "Historical",
+      "Nature",
+      "Urban"
     ],
     "Food & Drink": [
       "Fine Dining",
@@ -447,15 +453,30 @@ void _updateAvailableStyles(String selectedInterest) {
   if (styleOptions.containsKey(selectedInterest)) {
     _availableStyleCategories = styleOptions[selectedInterest]!;
     _selectedStyleValues.clear(); // reset old selections
+
+    // Reset dropdown selections to avoid mismatches:
+    _selectedStyleCategory = null;
+    _styleDropdownOptions = [];
+    _selectedStyleValue = null;
   } else {
     _availableStyleCategories = {};
     _selectedStyleValues.clear();
+    _selectedStyleCategory = null;
+    _styleDropdownOptions = [];
+    _selectedStyleValue = null;
   }
-  print(" ✅ Selected Interest: "+ selectedInterest);
+  print(" ✅ Selected Interest: " + selectedInterest);
   setState(() {});
 }
+
   @override
   Widget build(BuildContext context) {
+     if (isLoading) {
+    return Scaffold(
+      appBar: AppBar(title: Text("Profile")),
+      body: Center(child: CircularProgressIndicator()),
+    );
+  } else {
     return Scaffold(
       appBar: AppBar(
       backgroundColor: Colors.blue[900],
@@ -532,21 +553,23 @@ void _updateAvailableStyles(String selectedInterest) {
                   initialValue: interest,
                   dropdownOptions: ['Nature', 'Historical', 'Leisure', 'Urban'],
                     onSave: (value) async {
-                    if (value is String) {
-                      // Update UI immediately
-                      _updateAvailableStyles(value);
-                      _selectedStyleValues.clear();
+                      if (value is String) {
+                        setState(() {   // <-- Add this
+                          interest = value;
+                        });
 
-                      // Push update to backend
-                      await updateProfileToBackend({
-                        'interests': value,
-                        'style': '',
-                      });
+                        _updateAvailableStyles(value);
+                        _selectedStyleValues.clear();
 
-                      // Now reload profile from backend
-                      await _fetchLatestProfile();
+                        await updateProfileToBackend({
+                          'interests': value,
+                          'style': '',
+                        });
+
+                        await _fetchLatestProfile();  // Optional, to refresh profile from backend
+                      }
                     }
-                  }, 
+ 
                 ),
                 SizedBox(height: 16),
                 ProfileOptionCard(
@@ -676,7 +699,9 @@ void _updateAvailableStyles(String selectedInterest) {
       ) 
     );
   }
-}
+    }
+  }
+
 
 class ProfileOptionCard extends StatefulWidget {
   final IconData icon;

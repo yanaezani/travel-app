@@ -14,7 +14,10 @@ class HomePageScreen extends StatefulWidget {
 }
 
 class TravelHomePage extends State<HomePageScreen> {
-  
+  int _currentPage = 0;
+  final int _pageSize = 10;
+  bool _isFetchingMore = false; // prevent duplicate loads
+
  // State for selected valuesx
   String? selectedInterest;
   String? selectedStyle;
@@ -28,12 +31,27 @@ class TravelHomePage extends State<HomePageScreen> {
 
   List<Map<String, dynamic>> travelItems = [];
   bool _isLoading = true;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _initLoad();
+    _scrollController.addListener(() {
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200 && !_isFetchingMore) {
+        _fetchMoreTravelItems();
+        }
+    });
+
   }
+
+  Future<void> _fetchMoreTravelItems() async {
+    _isFetchingMore = true;
+    _currentPage++;
+    await _loadTravelItems(); // or _loadTravelItemsWithFilters if filters are applied
+    _isFetchingMore = false;
+  }
+
 
 Future<void> _initLoad() async {
   WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -118,13 +136,13 @@ final Map<String, Map<String, List<String>>> styleOptions = {
     "Preferred Types": [
       "Hangout",
       "Nature",
-      "River / Sunset Cruise",
+      "Sport / Physical",
       "Shopping"
     ],
     "Pace Preference": [
-      "Slow & Relaxed",
-      "Balanced",
-      "Planned but Flexible"
+      "Historical",
+      "Nature",
+      "Urban"
     ],
     "Food & Drink": [
       "Fine Dining",
@@ -175,7 +193,7 @@ Future<void> _loadTravelItems() async {
     for (String style in styleList) {
       final url = Uri.parse(
         // Replace with actual backend support for style query when available
-        'http://167.172.73.168:8081/api/location/list?category=$style&budget=$budgetType&style=$userInterest&suggest=false&size=10&page=0',
+        'http://167.172.73.168:8081/api/location/list?category=$style&budget=$budgetType&style=$userInterest&suggest=false&size=$_pageSize&page=$_currentPage',
       );
 
       print("🌐 Fetching for style: $style, URL: $url");
@@ -259,7 +277,7 @@ Future<void> _loadTravelItemsWithFilters({
   try {
     for (String s in styleList) {
       final url = Uri.parse(
-        'http://167.172.73.168:8081/api/location/list?category=$s&budget=$budgetType&style=$userInterest&suggest=false&size=100&page=0',
+        'http://167.172.73.168:8081/api/location/list?category=$s&budget=$budgetType&style=$userInterest&suggest=false&size=$_pageSize&page=$_currentPage',
       );
 
       print("🌐 Fetching for style: $s, URL: $url");
@@ -447,6 +465,7 @@ String _getFallbackImage(String interest) {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: GridView.builder(
+                       controller: _scrollController,
                       itemCount: travelItems.length,
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 2,
@@ -563,48 +582,69 @@ String _getFallbackImage(String interest) {
       padding: MediaQuery.of(context).viewInsets,
       child: StatefulBuilder(
         builder: (context, setModalState) {
-          // For style value: default to already selected or first available
-          final styleValue = stylesForInterest.contains(selectedStyle)
-              ? selectedStyle
-              : (stylesForInterest.isNotEmpty ? stylesForInterest.first : null);
+    final currentInterest = selectedInterest ?? interestKey;
 
-          return Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text("Filter", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 20),
+    // Dynamically compute styles for currentInterest every build
+    final List<String> stylesForInterest = [];
+    if (styleOptions.containsKey(currentInterest.toLowerCase())) {
+      styleOptions[currentInterest.toLowerCase()]!.values.forEach((list) {
+        stylesForInterest.addAll(list);
+      });
+    }
 
-                // Interest - readonly text field (disabled)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: TextFormField(
-                    initialValue: interestKey,
-                    decoration: InputDecoration(
-                      labelText: "Interest (Read Only)",
-                      border: OutlineInputBorder(),
-                    ),
-                    readOnly: true,
-                    enabled: false,
-                  ),
-                ),
+    // For style dropdown value, ensure selectedStyle is valid for current interest
+    String? styleValue = stylesForInterest.contains(selectedStyle) ? selectedStyle : (stylesForInterest.isNotEmpty ? stylesForInterest.first : null);
 
-                // Style dropdown with dynamic options
-                DropdownButtonFormField<String>(
-                  value: styleValue,
-                  decoration: const InputDecoration(labelText: "Select Style"),
-                  items: stylesForInterest
-                      .map((style) => DropdownMenuItem(
-                            value: style,
-                            child: Text(style),
-                          ))
-                      .toList(),
-                  onChanged: (value) {
-                    setModalState(() => selectedStyle = value);
-                  },
-                ),
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Interest Dropdown
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: DropdownButtonFormField<String>(
+              value: currentInterest,
+              decoration: InputDecoration(
+                labelText: "Interest",
+                border: OutlineInputBorder(),
+              ),
+              items: ['Nature', 'Historical', 'Leisure', 'Urban']
+                  .map((interest) => DropdownMenuItem(
+                        value: interest,
+                        child: Text(interest),
+                      ))
+                  .toList(),
+              onChanged: (value) {
+                setModalState(() {
+                  selectedInterest = value;
+                  
+                  // Reset selectedStyle whenever interest changes
+                  if (value != null && styleOptions.containsKey(value.toLowerCase())) {
+                    selectedStyle = styleOptions[value.toLowerCase()]!.values.expand((list) => list).first;
+                  } else {
+                    selectedStyle = null;
+                  }
+                });
+              },
+            ),
+          ),
+
+          // Style Dropdown: uses dynamically computed stylesForInterest
+          DropdownButtonFormField<String>(
+            value: styleValue,
+            decoration: const InputDecoration(labelText: "Select Style"),
+            items: stylesForInterest
+                .map((style) => DropdownMenuItem(
+                      value: style,
+                      child: Text(style),
+                    ))
+                .toList(),
+            onChanged: (value) {
+              setModalState(() => selectedStyle = value);
+            },
+          ),
 
                 const SizedBox(height: 16),
 

@@ -65,13 +65,13 @@ String selectedBudget = '';
     "Leisure - Preferred Spot ": [
       "Hangout",
       "Nature",
-      "River / Sunset Cruise",
+      "Sport / Physical",
       "Shopping"
     ],
     "Leisure - Pace of Travel": [
-      "Slow & Relaxed",
-      "Balanced",
-      "Planned but Flexible"
+      "Historical",
+      "Nature",
+      "Urban"
     ],
     "Leisure - Food & Drink": [
       "Fine Dining",

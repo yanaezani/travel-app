@@ -65,7 +65,9 @@ Future<void> _submitReview({
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Review submitted successfully!")),
       );
-      fetchReviews();
+      // Refresh reviews & update location rating
+      await fetchReviews();
+      await updateLocationRating(averageRating);
     } else {
       print("❌ Failed: ${resp.statusCode}");
       print("Response: ${resp.body}");
@@ -138,6 +140,60 @@ Future<void> fetchReviews() async {
 }
 
 List<Map<String, dynamic>> fetchedReviews = [];
+
+Future<Map<String, dynamic>?> fetchLocationDetails() async {
+  final prefs = await SharedPreferences.getInstance();
+  final token = prefs.getString('authToken');
+
+  final url = Uri.parse('http://167.172.73.168:8081/api/location/fetch?id=${widget.locationId}');
+
+  final response = await http.get(
+    url,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cookie': 'token=$token',
+    },
+  );
+
+  if (response.statusCode == 200) {
+    final json = jsonDecode(response.body);
+    return json['data'];
+  } else {
+    print('❌ Failed to fetch location details: ${response.statusCode}');
+    return null;
+  }
+}
+Future<void> updateLocationRating(double newRating) async {
+  final prefs = await SharedPreferences.getInstance();
+  final token = prefs.getString('authToken');
+
+  // Fetch existing location details
+  final locationData = await fetchLocationDetails();
+  if (locationData == null) return;
+
+  // Update the rating value
+  locationData['rating'] = newRating;
+
+  final url = Uri.parse('http://167.172.73.168:8081/api/location/update');
+
+  final response = await http.post(
+    url,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cookie': 'token=$token',
+    },
+    body: jsonEncode({"data": locationData}),
+  );
+
+  if (response.statusCode == 200) {
+    print('✅ Location updated with new rating: $newRating');
+  } else {
+    print('❌ Failed to update location: ${response.statusCode}');
+    print('📩 Body: ${response.body}');
+  }
+}
+
+
 
 @override
 void initState() {
@@ -409,16 +465,18 @@ void initState() {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: appTheme.colorFF0F4C,
                 ),
-                onPressed: () {
-                  Navigator.pop(context);
-                  _submitReview(
+                onPressed: () async {
+                  Navigator.pop(context); // Close the dialog first
+                  await _submitReview(
                     accountId: widget.accountId,
-                    locationId: widget.locationId, // TODO: Replace with actual location ID
+                    locationId: widget.locationId,
                     rating: selectedRating.toInt(),
                     comment: comment?.trim() ?? '',
                     isRecommended: isRecommended,
                   );
+                  Navigator.pop(context, true); // Pop RatingPage and signal refresh
                 },
+
                 child: const Text("Submit"),
               ),
             ],

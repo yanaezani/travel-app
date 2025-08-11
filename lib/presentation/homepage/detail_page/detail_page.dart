@@ -143,12 +143,6 @@ Future<void> fetchSuggestedLocations() async {
 
   final String currentLocationId = _id;
   final double roundedRating = (_rating * 2).round() / 2; 
-  // final List<double> ratingRange = [
-  //   (roundedRating - 0.5).clamp(1.0, 5.0),
-  //   roundedRating,
-  //   (roundedRating + 0.5).clamp(1.0, 5.0),
-  // ];
-
 // for (var rating in ratingRange) {
   final url = Uri.parse(
     'http://167.172.73.168:8081/api/location/list?category=$_category&budget=$_budget&style=$_interest&rating=$roundedRating&suggest=true&size=2&page=0'
@@ -537,29 +531,33 @@ void initState() {
                         fontSize: 14,
                       ),
                     ),
-                    SizedBox(width: 6),
+                    SizedBox(width: 6), 
                     GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => RatingPage(
-                              accountId: widget.accountId,
-                              locationId: widget.id,
-                              locationName: _title,
-                            ),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => RatingPage(
+                            accountId: widget.accountId,
+                            locationId: widget.id,
+                            locationName: _title,
                           ),
-                        );
-                      },
-                      child: Text(
-                        '(Reviews)',
-                        style: TextStyle(
-                          color: Colors.blue,
-                          decoration: TextDecoration.underline,
-                          fontSize: 14,
                         ),
+                      ).then((_) {
+                        // Refresh data AFTER returning from RatingPage
+                        fetchDetail();
+                      });
+                    },
+                    child: Text(
+                      '(Reviews)',
+                      style: TextStyle(
+                        color: Colors.blue,
+                        decoration: TextDecoration.underline,
+                        fontSize: 14,
                       ),
                     ),
+                  )
+
 
                   ],
                 ),
