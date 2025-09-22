@@ -182,6 +182,33 @@ Future<void> fetchSuggestedLocations() async {
 }
 }
 
+List<Map<String, dynamic>> get activeFacilities {
+  return allFacilities.where((facility) {
+    final key = facility['key'];
+    switch (key) {
+      case 'wifiAvailable':
+        return _wifi;
+      case 'parkingAvailable':
+        return _parking;
+      case 'petFriendly':
+        return _pet;
+      case 'publicTransportAccess':
+        return _publicTransport;
+      case 'breakfastIncluded':
+        return _breakfastIncluded;
+      case 'lunchIncluded':
+        return _lunchIncluded;
+      case 'dinnerIncluded':
+        return _dinner;
+      case 'tubAvailable':
+        return _tubAvailable;
+      case 'swimmingPool':
+        return _pool;
+      default:
+        return false;
+    }
+  }).toList();
+}
 
 Future<Uint8List?> fetchSuggestionImage(String imageId) async {
   final prefs = await SharedPreferences.getInstance();
@@ -513,7 +540,6 @@ void initState() {
                   ),
                 ],
               ),
-
                 SizedBox(height: 12),
                 Row(
                   children: [
@@ -557,8 +583,6 @@ void initState() {
                       ),
                     ),
                   )
-
-
                   ],
                 ),
                 SizedBox(height: 12),
@@ -575,54 +599,32 @@ void initState() {
                   style: TextStyle(fontSize: 16),
                 ),
                 SizedBox(height: 12),
-                Text(
-                  'Facilities',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
+                if (activeFacilities.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Facilities',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
                   Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: allFacilities
-                      .where((facility) {
-                        final key = facility['key'];
-                        switch (key) {
-                          case 'wifiAvailable':
-                            return _wifi;
-                          case 'parkingAvailable':
-                            return _parking;
-                          case 'petFriendly':
-                            return _pet;
-                          case 'publicTransportAccess':
-                            return _publicTransport;
-                          case 'breakfastIncluded':
-                            return _breakfastIncluded;
-                          case 'lunchIncluded':
-                            return _lunchIncluded;
-                          case 'dinnerIncluded':
-                            return _dinner;
-                          case 'tubAvailable':
-                            return _tubAvailable;
-                          case 'swimmingPool':
-                            return _pool;
-                          default:
-                            return false;
-                        }
-                      })
-                      .map((facility) => SizedBox(
-                            width: MediaQuery.of(context).size.width / 3 - 20, // 4 per row
-                            child: facilityCard(facility['icon'], facility['label']),
-                          ))
-                      .toList(),
-                ),
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: activeFacilities
+                        .map((facility) => SizedBox(
+                              width: MediaQuery.of(context).size.width / 3 - 20,
+                              child: facilityCard(facility['icon'], facility['label']),
+                            ))
+                        .toList(),
+                  ),
+                ],
                 buildSuggestionSection(),
               ]
-          )
-          )
+          ),
+          ),
         ]
-      )
+      ),
         )
         ),
       );

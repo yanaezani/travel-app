@@ -15,7 +15,7 @@ class HomePageScreen extends StatefulWidget {
 
 class TravelHomePage extends State<HomePageScreen> {
   int _currentPage = 0;
-  final int _pageSize = 6;
+  final int _pageSize = 20;
   bool _isFetchingMore = false;
   bool _hasMore = true;
 
@@ -71,6 +71,16 @@ class TravelHomePage extends State<HomePageScreen> {
       }
     });
   }
+
+// List<Map<String, dynamic>> _removeDuplicatesFromSuggestions(
+//     List<Map<String, dynamic>> suggestions,
+//     List<Map<String, dynamic>> exploreItems,
+// ) {
+//   final exploreIds = exploreItems.map((e) => e['id'].toString()).toSet();
+//   return suggestions.where((item) => !exploreIds.contains(item['id'].toString())).toList();
+// }
+
+
 Future<void> _fetchMoreTravelItems() async {
   if (!_hasMore || _isFetchingMore) {
     print("🚫 Fetch more skipped: _hasMore=$_hasMore, _isFetchingMore=$_isFetchingMore");
@@ -97,6 +107,7 @@ Future<void> _fetchMoreTravelItems() async {
 
 List<Map<String, dynamic>> _suggestedLocations = [];
 bool _isLoadingSuggestions = false;
+final suggestions = <Map<String, dynamic>>[];
 
 Future<void> fetchSuggestedLocations({
   String? interest,
@@ -120,7 +131,7 @@ Future<void> fetchSuggestedLocations({
     final String userInterest = interest ?? profile['interests']?.toString() ?? 'Leisure';
 
     final url = Uri.parse(
-      'http://167.172.73.168:8081/api/location/list?category=$userInterest&budget=$budgetType&style=$category&rating=5&suggest=true&size=6&page=0',
+      'http://167.172.73.168:8081/api/location/list?category=$userInterest&budget=$budgetType&style=$category&rating=3.5&suggest=true&size=6&page=0',
     );
 
     print("🎯 Fetching Hidden Gems from: $url");
@@ -134,23 +145,74 @@ Future<void> fetchSuggestedLocations({
     );
 
     if (resp.statusCode == 200) {
-      final json = jsonDecode(resp.body);
-      final List<dynamic>? rawList = json['dataList'];
+      // final json = jsonDecode(resp.body);
+      // final List<dynamic>? rawList = json['dataList'];
 
-      if (rawList == null || rawList.isEmpty) {
-        print("ℹ️ No Hidden Gems found.");
-        setState(() {
-          _suggestedLocations = [];
-          _isLoadingSuggestions = false;
+      // if (rawList == null || rawList.isEmpty) {
+      //   print("ℹ️ No Hidden Gems found.");
+      //   setState(() {
+      //     _suggestedLocations = [];
+      //     _isLoadingSuggestions = false;
+      //   });
+      //   return;
+      // }
+
+      // final suggestions = List<Map<String, dynamic>>.from(rawList);
+      // setState(() {
+      //   _suggestedLocations = suggestions;
+      //    _isLoadingSuggestions = false;
+      // });
+      if (resp.statusCode == 200) {
+      final Map<String, dynamic> json = jsonDecode(resp.body);
+      final List dataList = json['dataList'] ?? [];
+      print("📥 Returned ${dataList.length} hidden gem items");
+
+      final List<Map<String, dynamic>> loaded = [];
+
+      for (var item in dataList) {
+        final List? imageList = item['images'];
+        String? imageId = (imageList != null && imageList.isNotEmpty) ? imageList.first : null;
+        Uint8List? imageBytes;
+
+        if (imageId != null) {
+          final imageResp = await http.get(
+            Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Cookie': 'active=false; token=$token',
+            },
+          );
+
+          if (imageResp.statusCode == 200) {
+            imageBytes = imageResp.bodyBytes;
+            print("🖼️ Loaded hidden gem image for imageId=$imageId");
+          } else {
+            print("⚠️ Failed to load hidden gem image for imageId=$imageId, HTTP ${imageResp.statusCode}");
+          }
+        }
+
+        loaded.add({
+          'id': item['id'] ?? '',
+          'name': item['name'] ?? 'No name',
+          'interest': userInterest,
+          'style': category,
+          'imageBytes': imageBytes,
         });
-        return;
       }
 
-      final suggestions = List<Map<String, dynamic>>.from(rawList);
-      setState(() {
-        _suggestedLocations = suggestions;
-         _isLoadingSuggestions = false;
-      });
+      if (mounted) {
+        setState(() {
+          _suggestedLocations = loaded;
+          // final uniqueSuggestions = _removeDuplicatesFromSuggestions(loaded, travelItems);
+          // _suggestedLocations = uniqueSuggestions;
+          _isLoadingSuggestions = false;
+        });
+      }
+    } else {
+      print("⚠️ Failed to fetch hidden gems: ${resp.statusCode}");
+      setState(() => _isLoadingSuggestions = false);
+    }
+
     } else {
       print("⚠️ Failed to fetch hidden gems: ${resp.statusCode}");
       setState(() {
@@ -232,7 +294,7 @@ Future<void> fetchSuggestedLocations({
         final url = Uri.parse(
           'http://167.172.73.168:8081/api/location/list?category=$userInterest&budget=$budgetType&style=$style&suggest=false&size=$_pageSize&page=$_currentPage',
         );
-        print("🌐 Fetching travel items for style: $style, URL: $url");
+        // print("🌐 Fetching travel items for style: $style, URL: $url");
 
         final resp = await http.get(
           url,
@@ -261,7 +323,7 @@ Future<void> fetchSuggestedLocations({
               );
               if (imageResp.statusCode == 200) {
                 imageBytes = imageResp.bodyBytes;
-                print("🖼️ Loaded image bytes for imageId=$imageId");
+                // print("🖼️ Loaded image bytes for imageId=$imageId");
               } else {
                 print("⚠️ Failed to load image for imageId=$imageId, HTTP ${imageResp.statusCode}");
               }
@@ -471,6 +533,31 @@ Future<void> _loadTravelItemsWithFilters({
           Padding(
             padding: const EdgeInsets.only(right: 12.0),
             child: GestureDetector(
+              // onTap: () async {
+              //   print("⚙️ Filter icon tapped, opening filter bottom sheet...");
+              //   final result = await showFilterBottomSheet(context, widget.userProfile);
+              //   if (result != null && mounted) {
+              //     print("🔍 Filter selected: $result");
+              //     setState(() {
+              //       selectedInterest = result['interest'];
+              //       selectedStyle = result['style'];
+              //       selectedLocation = result['budget'];
+              //       _isLoading = true;
+              //       _currentPage = 0;        // reset to first page
+              //       _hasMore = true;
+              //       travelItems.clear();      // clear old data
+              //       print("♻️ Resetting state for filtered load: interest=$selectedInterest, style=$selectedStyle, budget=$selectedLocation");
+              //     });
+              //     await _loadTravelItemsWithFilters(
+              //       interest: selectedInterest,
+              //       style: selectedStyle,
+              //       budget: selectedLocation,
+              //       isPagination: false,    // specifically false to replace
+              //     );
+              //   } else {
+              //     print("⚠️ Filter canceled or null result.");
+              //   }
+              // },
               onTap: () async {
                 print("⚙️ Filter icon tapped, opening filter bottom sheet...");
                 final result = await showFilterBottomSheet(context, widget.userProfile);
@@ -484,18 +571,31 @@ Future<void> _loadTravelItemsWithFilters({
                     _currentPage = 0;        // reset to first page
                     _hasMore = true;
                     travelItems.clear();      // clear old data
-                    print("♻️ Resetting state for filtered load: interest=$selectedInterest, style=$selectedStyle, budget=$selectedLocation");
+                    _suggestedLocations.clear(); // ✅ clear old hidden gems
+                    _isLoadingSuggestions = true; // show loading spinner
+                    print("♻️ Resetting state for filtered load: "
+                          "interest=$selectedInterest, style=$selectedStyle, budget=$selectedLocation");
                   });
+
+                  // 🔹 Fetch destinations with filter
                   await _loadTravelItemsWithFilters(
                     interest: selectedInterest,
                     style: selectedStyle,
                     budget: selectedLocation,
-                    isPagination: false,    // specifically false to replace
+                    isPagination: false,
+                  );
+
+                  // 🔹 Always fetch hidden gems again with new filter
+                  await fetchSuggestedLocations(
+                    interest: selectedInterest,
+                    style: selectedStyle,
+                    budget: selectedLocation,
                   );
                 } else {
                   print("⚠️ Filter canceled or null result.");
                 }
               },
+
               child: Container(
                 padding: EdgeInsets.all(10),
                 decoration: BoxDecoration(
@@ -509,90 +609,113 @@ Future<void> _loadTravelItemsWithFilters({
         ],
         iconTheme: const IconThemeData(color: Colors.black),
       ),
+      // body: SafeArea(
+      //   child: Column(
+      //     children: [
+      //       if (_isLoading) ...[
+      //         const LinearProgressIndicator(),
+      //       ],
+      //       Expanded(
+      //       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
+      //         child: ListView(
+      //           controller: _scrollController,
+      //           children: [
+      //             // Section 1: Travel Items (only show 6)
+      //             Padding(
+      //               padding: const EdgeInsets.all(5.0),
+      //               child: Text("Explore Destinations",
+      //                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+      //               ),
+      //             ),
+      //             GridView.builder(
+      //               shrinkWrap: true,
+      //               physics: NeverScrollableScrollPhysics(),
+      //               itemCount: travelItems.take(6).length,
+      //               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      //                 crossAxisCount: 2,
+      //                 crossAxisSpacing: 12,
+      //                 mainAxisSpacing: 12,
+      //                 childAspectRatio: 0.75,
+      //               ),
+      //               itemBuilder: (context, index) {
+      //                 final item = travelItems[index];
+      //                 return _buildTravelCard(item);
+      //               },
+      //             ),
+
+      //             // Section 2: Hidden Gems
+      //             Padding(
+      //               padding: const EdgeInsets.all(5.0),
+      //               child: Text("Hidden Gems",
+      //                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+      //               ),
+      //             ),
+      //             if (_isLoadingSuggestions)
+      //               Center(child: CircularProgressIndicator())
+      //             else if (_suggestedLocations.isEmpty)
+      //               Padding(
+      //                 padding: const EdgeInsets.all(20),
+      //                 child: Text("No Hidden Gems found.",
+      //                     style: TextStyle(fontSize: 16, color: Colors.grey)),
+      //               )
+      //             else
+      //               GridView.builder(
+      //                 shrinkWrap: true,
+      //                 physics: NeverScrollableScrollPhysics(),
+      //                 itemCount: _suggestedLocations.length,
+      //                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      //                   crossAxisCount: 2,
+      //                   crossAxisSpacing: 12,
+      //                   mainAxisSpacing: 12,
+      //                   childAspectRatio: 0.75,
+      //                 ),
+      //                 itemBuilder: (context, index) {
+      //                   final item = _suggestedLocations[index];
+      //                   return _buildTravelCard(item);
+      //                 },
+      //               ),
+      //           ],
+      //         ),
+      //         )
+      //       ),
+      //       if (noDataFound) ...[
+      //         const Padding(
+      //           padding: EdgeInsets.all(20),
+      //           child: Text(
+      //             'No travel items found.',
+      //             style: TextStyle(fontSize: 16, color: Colors.grey),
+      //           ),
+      //         ),
+      //       ],
+      //     ],
+      //   ),
+      // ),
       body: SafeArea(
-        child: Column(
-          children: [
-            if (_isLoading) ...[
-              const LinearProgressIndicator(),
-            ],
-            // Expanded(
-            //   child: Padding(
-            //     padding: const EdgeInsets.symmetric(horizontal: 12),
-            //     child: GridView.builder(
-            //       controller: _scrollController,
-            //       itemCount: travelItems.length,
-            //       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            //         crossAxisCount: 2,
-            //         crossAxisSpacing: 12,
-            //         mainAxisSpacing: 12,
-            //         childAspectRatio: 0.75,
-            //       ),
-            //       itemBuilder: (context, index) {
-            //         final item = travelItems[index];
-            //         return GestureDetector(
-            //           onTap: () {
-            //             final accountId = widget.userProfile['id'].toString();
-            //             print("➡️ Item tapped with id: ${item['id']}, navigating to detail page");
-            //             Navigator.push(
-            //               context,
-            //               MaterialPageRoute(
-            //                 builder: (_) => DetailPage(
-            //                   id: item['id'].toString(),
-            //                   accountId: accountId,
-            //                 ),
-            //               ),
-            //             );
-            //           },
-            //           child: ClipRRect(
-            //             borderRadius: BorderRadius.circular(12),
-            //             child: Stack(
-            //               fit: StackFit.expand,
-            //               children: [
-            //                 item['imageBytes'] != null
-            //                     ? Image.memory(item['imageBytes'], fit: BoxFit.cover)
-            //                     : Image.network(
-            //                         _getFallbackImage(item['interest'] ?? _userInterest ?? ''),
-            //                         fit: BoxFit.cover,
-            //                         errorBuilder: (context, error, stackTrace) => Image.network(
-            //                           _getFallbackImage(item['interest'] ?? _userInterest ?? ''),
-            //                           fit: BoxFit.cover,
-            //                         ),
-            //                       ),
-            //                 Align(
-            //                   alignment: Alignment.bottomCenter,
-            //                   child: Container(
-            //                     width: double.infinity,
-            //                     color: Colors.black.withOpacity(0.4),
-            //                     padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-            //                     child: Text(
-            //                       item['name'],
-            //                       style: const TextStyle(
-            //                         color: Colors.white,
-            //                         fontWeight: FontWeight.bold,
-            //                         fontSize: 14,
-            //                       ),
-            //                       textAlign: TextAlign.center,
-            //                       softWrap: true,
-            //                     ),
-            //                   ),
-            //                 ),
-            //               ],
-            //             ),
-            //           ),
-            //         );
-            //       },
-            //     ),
-            //   ),
-            // ),
-            Expanded(
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: ListView(
-                controller: _scrollController,
-                children: [
-                  // Section 1: Travel Items (only show 6)
+  child: Column(
+    children: [
+      if (_isLoading) ...[
+        const LinearProgressIndicator(),
+        const Expanded(
+          child: Center(
+            child: Text(
+              "Loading destinations...",
+              style: TextStyle(fontSize: 16, color: Colors.grey),
+            ),
+          ),
+        ),
+      ] else ...[
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: ListView(
+              controller: _scrollController,
+              children: [
+                // ✅ Section 1: Explore Destinations
+                if (travelItems.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.all(5.0),
-                    child: Text("Explore Destinations",
+                    child: Text(
+                      "Explore Destinations",
                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -611,22 +734,19 @@ Future<void> _loadTravelItemsWithFilters({
                       return _buildTravelCard(item);
                     },
                   ),
+                ],
 
-                  // Section 2: Hidden Gems
+                // ✅ Section 2: Hidden Gems
+                if (_suggestedLocations.isNotEmpty || _isLoadingSuggestions) ...[
                   Padding(
                     padding: const EdgeInsets.all(5.0),
-                    child: Text("Hidden Gems",
+                    child: Text(
+                      "Hidden Gems",
                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                     ),
                   ),
                   if (_isLoadingSuggestions)
-                    Center(child: CircularProgressIndicator())
-                  else if (_suggestedLocations.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Text("No Hidden Gems found.",
-                          style: TextStyle(fontSize: 16, color: Colors.grey)),
-                    )
+                    const Center(child: CircularProgressIndicator())
                   else
                     GridView.builder(
                       shrinkWrap: true,
@@ -644,21 +764,25 @@ Future<void> _loadTravelItemsWithFilters({
                       },
                     ),
                 ],
-              ),
-              )
+              ],
             ),
-            if (noDataFound) ...[
-              const Padding(
-                padding: EdgeInsets.all(20),
-                child: Text(
-                  'No travel items found.',
-                  style: TextStyle(fontSize: 16, color: Colors.grey),
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
-      ),
+      ],
+
+      if (noDataFound && !_isLoading) ...[
+        const Padding(
+          padding: EdgeInsets.all(20),
+          child: Text(
+            'No travel items found.',
+            style: TextStyle(fontSize: 16, color: Colors.grey),
+          ),
+        ),
+      ],
+    ],
+  ),
+),
+
     );
   }
 

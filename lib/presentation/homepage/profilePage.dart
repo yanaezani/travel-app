@@ -357,11 +357,30 @@ Future<void> _fetchLatestProfile() async {
   }
 }
 
+// @override
+// void initState() {
+//   super.initState();
+//   // _initializeProfileData(widget.userProfile);
+//   _fetchLatestProfile(); // Always fetch the latest from backend
+//   _checkProfileImage();
+// }
+
 @override
 void initState() {
   super.initState();
-  // _initializeProfileData(widget.userProfile);
-  _fetchLatestProfile(); // Always fetch the latest from backend
+  _fetchLatestProfile().then((_) {
+    // After profile is fetched, populate available styles right away
+    if (interest.isNotEmpty) {
+      _updateAvailableStyles(interest);
+
+      // Preselect styles the user already has (split by comma)
+      final savedStyles = style.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty);
+      if (savedStyles.isNotEmpty) {
+        _selectedStyleValues["Styles"] = savedStyles.toSet();
+      }
+    }
+  });
+
   _checkProfileImage();
 }
 
