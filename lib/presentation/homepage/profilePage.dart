@@ -90,9 +90,6 @@ void _onStyleSelected(String? selectedStyle) {
   setState(() {});
 }
 
-
-
-
 Future<String?> signout() async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
@@ -199,15 +196,27 @@ if (pickedFile != null && token != null) {
 
     if (response.statusCode == 200) {
       print("✅ Upload success");
+      AwesomeDialog(
+        context: context,
+        dialogType: DialogType.success,
+        animType: AnimType.rightSlide,
+        title: '',
+        desc: 'Upload Success',
+        btnOkOnPress: () {},
+      ).show();
       await _checkProfileImage(); // Refresh image after successful upload
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profile picture updated')),
       );
     } else {
-      print("❌ Upload failed with status: ${response.statusCode}");
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Upload failed (${response.statusCode})')),
-      );
+      AwesomeDialog(
+        context: context,
+        dialogType: DialogType.error,
+        animType: AnimType.rightSlide,
+        title: 'Image Error',
+        desc: 'The chosen image cannot be used. \nPlease select a different one.',
+        btnOkOnPress: () {},
+      ).show(); 
     }
   } catch (e) {
     print("❌ Exception during upload: $e");
@@ -372,89 +381,43 @@ void _initializeProfileData(Map<String, dynamic> profile) {
 
 
 Map<String, Set<String>> _selectedStyleValues = {};
-final Map<String, Map<String, List<String>>> styleOptions = {
-  "Nature": {
-    "Preferred Types": [
-      "Mountains & Hills",
-      "Beaches & Islands",
-      "Forests & Parks",
-      "Waterfalls & Rivers"
-    ],
-    "Activity Style": [
-      "Nature Walks / Light Hiking",
-      "Camping / Eco-Stays",
-      "Wildlife Watching",
-      "Scenic Photography"
-    ],
-    "Vibe Preference": [
-      "Quiet & Remote",
-      "Adventurous",
-      "Relaxing Picnic Spots"
-    ]
-  },
-  "Historical": {
-    "Preferred Types": [
-      "Ancient Temples / Ruins",
-      "Forts & Palaces",
-      "Religious Heritage Sites",
-      "Museums & Galleries"
-    ],
-    "Activity Style": [
-      "Local Guided Tour",
-      "DIY Exploration",
-      "Traditional Food",
-      "Cultural Performances"
-    ],
-    "Vibe Preference": [
-      "Heritage Crafts / Souvenirs"
-    ]
-  },
-  "Leisure": {
-    "Preferred Types": [
-      "Hangout",
-      "Nature",
-      "Sport / Physical",
-      "Shopping"
-    ],
-    "Pace Preference": [
-      "Historical",
-      "Nature",
-      "Urban"
-    ],
-    "Food & Drink": [
-      "Fine Dining",
-      "Eatery/Cafe/Bar",
-      "High Tea"
-    ]
-  },
-  "Urban": {
-    "Preferred Types": [
-      "Shopping Streets",
-      "Street Art",
-      "Food Markets",
-      "City Views"
-    ],
-    "Nightlife & Entertainment": [
-      "Live Music",
-      "Night Markets",
-      "Night Photography",
-      "Prefer Early Nights"
-    ],
-    "Activity Style": [
-      "Local Walks",
-      "AR Tours",
-      "Cooking Class"
-    ]
-  }
+final Map<String, List<String>> styleOptions = {
+  "Nature": [
+    "Adventurous",
+    "Relaxing",
+    "Exploring",
+    "Family-friendly"
+  ],
+  "Historical": [
+    "Adventurous",
+    "Relaxing",
+    "Exploring",
+    "Family-friendly"
+  ],
+  "Leisure": [
+    "Adventurous",
+    "Relaxing",
+    "Exploring",
+    "Family-friendly"
+  ],
+  "Urban": [
+    "Adventurous",
+    "Relaxing",
+    "Exploring",
+    "Family-friendly"
+  ],
 };
 
+
 Map<String, List<String>> _availableStyleCategories = {};
+
 void _updateAvailableStyles(String selectedInterest) {
   if (styleOptions.containsKey(selectedInterest)) {
-    _availableStyleCategories = styleOptions[selectedInterest]!;
-    _selectedStyleValues.clear(); // reset old selections
-
-    // Reset dropdown selections to avoid mismatches:
+    // Now directly assign the list of styles
+    _availableStyleCategories = {
+      "Styles": styleOptions[selectedInterest]!,
+    };
+    _selectedStyleValues.clear();
     _selectedStyleCategory = null;
     _styleDropdownOptions = [];
     _selectedStyleValue = null;
@@ -465,9 +428,10 @@ void _updateAvailableStyles(String selectedInterest) {
     _styleDropdownOptions = [];
     _selectedStyleValue = null;
   }
-  print(" ✅ Selected Interest: " + selectedInterest);
+  print("✅ Selected Interest: $selectedInterest");
   setState(() {});
 }
+
 
   @override
   Widget build(BuildContext context) {
@@ -575,111 +539,55 @@ void _updateAvailableStyles(String selectedInterest) {
                 ProfileOptionCard(
                   icon: Icons.style,
                   label: 'Update Styles',
-                  dropdownOptions: _availableStyleCategories.keys.toList(),
                   isTextField: false,
-                  onSave: (dynamic _) {}, // no direct save here because we handle inside the card
+                  onSave: (dynamic _) {},
                   childContent: Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    // Style Category Dropdown
-    DropdownButtonFormField<String>(
-      decoration: InputDecoration(
-        labelText: 'Select Style Options',
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      ),
-      value: _selectedStyleValue,
-      items: _availableStyleCategories.keys
-          .map((category) => DropdownMenuItem(
-                value: category,
-                child: Text(category),
-              ))
-          .toList(),
-      onChanged: (val) {
-        if (val != null) {
-          setState(() {
-            _onStyleCategorySelected(val);
-          });
-        }
-      },
-    ),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_availableStyleCategories.isNotEmpty) ...[
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: _availableStyleCategories["Styles"]!.map((styleOption) {
+                            final isSelected = _selectedStyleValues["Styles"]?.contains(styleOption) ?? false;
+                            return FilterChip(
+                              label: Text(styleOption),
+                              selected: isSelected,
+                              onSelected: (selected) {
+                                setState(() {
+                                  final selectedSet = _selectedStyleValues.putIfAbsent("Styles", () => <String>{});
+                                  if (selected) {
+                                    selectedSet.add(styleOption);
+                                  } else {
+                                    selectedSet.remove(styleOption);
+                                  }
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () {
+                            final combinedStyle = _selectedStyleValues.values
+                                .expand((set) => set)
+                                .toSet()
+                                .join(', ');
+                            if (combinedStyle.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Please select at least one style.')),
+                              );
+                              return;
+                            }
+                            updateProfileToBackend({'style': combinedStyle});
+                          },
+                          child: const Text('Save'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
 
-    SizedBox(height: 12),
-
-    if (_styleDropdownOptions.isNotEmpty) ...[
-      Text(
-        'Select Styles',
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: _styleDropdownOptions.map((styleOption) {
-          final isSelected = _selectedStyleValues[_selectedStyleCategory]?.contains(styleOption) ?? false;
-          return FilterChip(
-            label: Text(styleOption),
-            selected: isSelected,
-            onSelected: (selected) {
-              setState(() {
-                final selectedSet = _selectedStyleValues.putIfAbsent(_selectedStyleCategory!, () => <String>{});
-                if (selected) {
-                  selectedSet.add(styleOption);
-                } else {
-                  selectedSet.remove(styleOption);
-                }
-              });
-            },
-          );
-        }).toList(),
-      ),
-
-      SizedBox(height: 12),
-
-      // Show selected style chips
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: _selectedStyleValues.entries.expand((entry) => entry.value.map(
-          (s) => Chip(
-            label: Text(s),
-            onDeleted: () {
-              setState(() {
-                entry.value.remove(s);
-              });
-            },
-          ),
-        )).toList(),
-      ),
-
-      SizedBox(height: 12),
-
-      // New Save Button for styles
-      Align(
-        alignment: Alignment.centerRight,
-        child: ElevatedButton(
-          onPressed: () {
-            final combinedStyle = _selectedStyleValues.values
-                .expand((set) => set)
-                .toSet()
-                .join(', ');
-            if (combinedStyle.isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Please select at least one style.')),
-              );
-              return;
-            }
-            updateProfileToBackend({'style': combinedStyle});
-          },
-          child: const Text('Save'),
-        ),
-      ),
-    ],
-  ],
-),
-
-
-              ),
               const SizedBox(height: 16),
                 BudgetOptionCard(initialType: budgetType,
                   onSave: (type) {

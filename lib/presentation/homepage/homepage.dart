@@ -15,7 +15,7 @@ class HomePageScreen extends StatefulWidget {
 
 class TravelHomePage extends State<HomePageScreen> {
   int _currentPage = 0;
-  final int _pageSize = 10;
+  final int _pageSize = 6;
   bool _isFetchingMore = false;
   bool _hasMore = true;
 
@@ -31,80 +31,32 @@ class TravelHomePage extends State<HomePageScreen> {
   bool _isLoading = true;
   final ScrollController _scrollController = ScrollController();
 
-  final Map<String, Map<String, List<String>>> styleOptions = {
-    "nature": {
-      "Preferred Types": [
-        "Mountains & Hills",
-        "Beaches & Islands",
-        "Forests & Parks",
-        "Waterfalls & Rivers"
-      ],
-      "Activity Style": [
-        "Nature Walks / Light Hiking",
-        "Camping / Eco-Stays",
-        "Wildlife Watching",
-        "Scenic Photography"
-      ],
-      "Vibe Preference": [
-        "Quiet & Remote",
-        "Adventurous",
-        "Relaxing Picnic Spots"
-      ]
-    },
-    "historical": {
-      "Preferred Types": [
-        "Ancient Temples / Ruins",
-        "Forts & Palaces",
-        "Religious Heritage Sites",
-        "Museums & Galleries"
-      ],
-      "Activity Style": [
-        "Local Guided Tour",
-        "DIY Exploration",
-        "Traditional Food",
-        "Cultural Performances"
-      ],
-      "Vibe Preference": [
-        "Heritage Crafts / Souvenirs"
-      ]
-    },
-    "leisure": {
-      "Preferred Types": [
-        "Hangout",
-        "Nature",
-        "Sport / Physical",
-        "Shopping"
-      ],
-      "Pace Preference": [
-        "Historical",
-        "Urban"
-      ],
-      "Food & Drink": [
-        "Fine Dining",
-        "Eatery/Cafe/Bar",
-        "High Tea"
-      ]
-    },
-    "urban": {
-      "Preferred Types": [
-        "Shopping Streets",
-        "Street Art",
-        "Food Markets",
-        "City Views"
-      ],
-      "Nightlife & Entertainment": [
-        "Live Music",
-        "Night Markets",
-        "Night Photography",
-        "Prefer Early Nights"
-      ],
-      "Activity Style": [
-        "Local Walks",
-        "AR Tours",
-        "Cooking Class"
-      ]
-    }
-  };
+  final Map<String, List<String>> styleOptions = {
+  "Nature": [
+    "Adventurous",
+    "Relaxing",
+    "Exploring",
+    "Family-friendly"
+  ],
+  "Historical": [
+    "Adventurous",
+    "Relaxing",
+    "Exploring",
+    "Family-friendly"
+  ],
+  "Leisure": [
+    "Adventurous",
+    "Relaxing",
+    "Exploring",
+    "Family-friendly"
+  ],
+  "Urban": [
+    "Adventurous",
+    "Relaxing",
+    "Exploring",
+    "Family-friendly"
+  ],
+};
 
   @override
   void initState() {
@@ -141,6 +93,76 @@ Future<void> _fetchMoreTravelItems() async {
   }
 
   _isFetchingMore = false;
+}
+
+List<Map<String, dynamic>> _suggestedLocations = [];
+bool _isLoadingSuggestions = false;
+
+Future<void> fetchSuggestedLocations({
+  String? interest,
+  String? style,
+  String? budget,
+}) async {
+  setState(() => _isLoadingSuggestions = true);
+
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('authToken');
+    print("interest: $interest");
+    print("style: $style");
+    print("budget: $budget");
+
+
+    // use user profile instead of _id, _rating etc.
+    final profile = _currentProfile ?? widget.userProfile;
+    final String category = style ?? profile['style']?.toString().split(',').first ?? 'nature';
+    final String budgetType = budget ??  profile['budgetType']?.toString() ?? 'Budget';
+    final String userInterest = interest ?? profile['interests']?.toString() ?? 'Leisure';
+
+    final url = Uri.parse(
+      'http://167.172.73.168:8081/api/location/list?category=$userInterest&budget=$budgetType&style=$category&rating=5&suggest=true&size=6&page=0',
+    );
+
+    print("🎯 Fetching Hidden Gems from: $url");
+
+    final resp = await http.get(
+      url,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cookie': 'token=$token',
+      },
+    );
+
+    if (resp.statusCode == 200) {
+      final json = jsonDecode(resp.body);
+      final List<dynamic>? rawList = json['dataList'];
+
+      if (rawList == null || rawList.isEmpty) {
+        print("ℹ️ No Hidden Gems found.");
+        setState(() {
+          _suggestedLocations = [];
+          _isLoadingSuggestions = false;
+        });
+        return;
+      }
+
+      final suggestions = List<Map<String, dynamic>>.from(rawList);
+      setState(() {
+        _suggestedLocations = suggestions;
+         _isLoadingSuggestions = false;
+      });
+    } else {
+      print("⚠️ Failed to fetch hidden gems: ${resp.statusCode}");
+      setState(() {
+        _isLoadingSuggestions = false;
+      });
+    }
+  } catch (e) {
+    print("❌ Error fetching hidden gems: $e");
+    setState(() {
+      _isLoadingSuggestions = false;
+    });
+  }
 }
 
 
@@ -208,7 +230,7 @@ Future<void> _fetchMoreTravelItems() async {
     try {
       for (String style in styleList) {
         final url = Uri.parse(
-          'http://167.172.73.168:8081/api/location/list?category=$style&budget=$budgetType&style=$userInterest&suggest=false&size=$_pageSize&page=$_currentPage',
+          'http://167.172.73.168:8081/api/location/list?category=$userInterest&budget=$budgetType&style=$style&suggest=false&size=$_pageSize&page=$_currentPage',
         );
         print("🌐 Fetching travel items for style: $style, URL: $url");
 
@@ -261,19 +283,23 @@ Future<void> _fetchMoreTravelItems() async {
 
       setState(() {
         if (isPagination) {
-          travelItems.addAll(loaded); // Append new items on pagination scroll
-          print("➕ Appended ${loaded.length} new items. Total now: ${travelItems.length}");
-        } else {
-          travelItems = loaded;       // Replace list when loading fresh or after filter reset
-          print("🔄 Loaded fresh ${loaded.length} items");
-        }
-        _isLoading = false;
-        // Has more if loaded full page size for all styles combined
-        // _hasMore = loaded.length == _pageSize * styleList.length;
-        _hasMore = loaded.isNotEmpty;
+            travelItems.addAll(loaded);
+            print("➕ Appended ${loaded.length} new items. Total now: ${travelItems.length}");
+          } else {
+            travelItems = loaded;
+            print("🔄 Loaded fresh ${loaded.length} items");
+          }
+          _isLoading = false;
+          _hasMore = loaded.isNotEmpty;
+          print("🚦 _hasMore updated to $_hasMore");
+        });
 
-        print("🚦 _hasMore updated to $_hasMore");
-      });
+        // ✅ Fetch suggestions with same filters
+        await fetchSuggestedLocations(
+          interest: userInterest,
+          style: styleList.isNotEmpty ? styleList.first : null,
+          budget: budgetType,
+        );
 
     } catch (e) {
       print("❌ Error loading travel items: $e");
@@ -311,7 +337,7 @@ Future<void> _loadTravelItemsWithFilters({
     // For each style fetch data from backend
     for (String s in styleList) {
       final url = Uri.parse(
-        'http://167.172.73.168:8081/api/location/list?category=$s&budget=$budgetType&style=$userInterest&suggest=false&size=$_pageSize&page=$_currentPage',
+        'http://167.172.73.168:8081/api/location/list?category=$userInterest&budget=$budgetType&style=$s&suggest=false&size=$_pageSize&page=$_currentPage',
       );
 
       print("🌐 Fetching filtered travel items for style: $s, URL: $url");
@@ -387,6 +413,13 @@ Future<void> _loadTravelItemsWithFilters({
       _hasMore = loaded.isNotEmpty;
       print("🚦 _hasMore set to $_hasMore");
     });
+
+    await fetchSuggestedLocations(
+      interest: userInterest,
+      style: styleList.isNotEmpty ? styleList.first : null,
+      budget: budgetType,
+    );
+
 
   } catch (e) {
     print("❌ Exception loading filtered travel items: $e");
@@ -482,74 +515,137 @@ Future<void> _loadTravelItemsWithFilters({
             if (_isLoading) ...[
               const LinearProgressIndicator(),
             ],
+            // Expanded(
+            //   child: Padding(
+            //     padding: const EdgeInsets.symmetric(horizontal: 12),
+            //     child: GridView.builder(
+            //       controller: _scrollController,
+            //       itemCount: travelItems.length,
+            //       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            //         crossAxisCount: 2,
+            //         crossAxisSpacing: 12,
+            //         mainAxisSpacing: 12,
+            //         childAspectRatio: 0.75,
+            //       ),
+            //       itemBuilder: (context, index) {
+            //         final item = travelItems[index];
+            //         return GestureDetector(
+            //           onTap: () {
+            //             final accountId = widget.userProfile['id'].toString();
+            //             print("➡️ Item tapped with id: ${item['id']}, navigating to detail page");
+            //             Navigator.push(
+            //               context,
+            //               MaterialPageRoute(
+            //                 builder: (_) => DetailPage(
+            //                   id: item['id'].toString(),
+            //                   accountId: accountId,
+            //                 ),
+            //               ),
+            //             );
+            //           },
+            //           child: ClipRRect(
+            //             borderRadius: BorderRadius.circular(12),
+            //             child: Stack(
+            //               fit: StackFit.expand,
+            //               children: [
+            //                 item['imageBytes'] != null
+            //                     ? Image.memory(item['imageBytes'], fit: BoxFit.cover)
+            //                     : Image.network(
+            //                         _getFallbackImage(item['interest'] ?? _userInterest ?? ''),
+            //                         fit: BoxFit.cover,
+            //                         errorBuilder: (context, error, stackTrace) => Image.network(
+            //                           _getFallbackImage(item['interest'] ?? _userInterest ?? ''),
+            //                           fit: BoxFit.cover,
+            //                         ),
+            //                       ),
+            //                 Align(
+            //                   alignment: Alignment.bottomCenter,
+            //                   child: Container(
+            //                     width: double.infinity,
+            //                     color: Colors.black.withOpacity(0.4),
+            //                     padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+            //                     child: Text(
+            //                       item['name'],
+            //                       style: const TextStyle(
+            //                         color: Colors.white,
+            //                         fontWeight: FontWeight.bold,
+            //                         fontSize: 14,
+            //                       ),
+            //                       textAlign: TextAlign.center,
+            //                       softWrap: true,
+            //                     ),
+            //                   ),
+            //                 ),
+            //               ],
+            //             ),
+            //           ),
+            //         );
+            //       },
+            //     ),
+            //   ),
+            // ),
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: GridView.builder(
-                  controller: _scrollController,
-                  itemCount: travelItems.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 0.75,
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: ListView(
+                controller: _scrollController,
+                children: [
+                  // Section 1: Travel Items (only show 6)
+                  Padding(
+                    padding: const EdgeInsets.all(5.0),
+                    child: Text("Explore Destinations",
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                    ),
                   ),
-                  itemBuilder: (context, index) {
-                    final item = travelItems[index];
-                    return GestureDetector(
-                      onTap: () {
-                        final accountId = widget.userProfile['id'].toString();
-                        print("➡️ Item tapped with id: ${item['id']}, navigating to detail page");
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => DetailPage(
-                              id: item['id'].toString(),
-                              accountId: accountId,
-                            ),
-                          ),
-                        );
-                      },
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            item['imageBytes'] != null
-                                ? Image.memory(item['imageBytes'], fit: BoxFit.cover)
-                                : Image.network(
-                                    _getFallbackImage(item['interest'] ?? _userInterest ?? ''),
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) => Image.network(
-                                      _getFallbackImage(item['interest'] ?? _userInterest ?? ''),
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                            Align(
-                              alignment: Alignment.bottomCenter,
-                              child: Container(
-                                width: double.infinity,
-                                color: Colors.black.withOpacity(0.4),
-                                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                                child: Text(
-                                  item['name'],
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                  softWrap: true,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: NeverScrollableScrollPhysics(),
+                    itemCount: travelItems.take(6).length,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 0.75,
+                    ),
+                    itemBuilder: (context, index) {
+                      final item = travelItems[index];
+                      return _buildTravelCard(item);
+                    },
+                  ),
+
+                  // Section 2: Hidden Gems
+                  Padding(
+                    padding: const EdgeInsets.all(5.0),
+                    child: Text("Hidden Gems",
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  if (_isLoadingSuggestions)
+                    Center(child: CircularProgressIndicator())
+                  else if (_suggestedLocations.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text("No Hidden Gems found.",
+                          style: TextStyle(fontSize: 16, color: Colors.grey)),
+                    )
+                  else
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: NeverScrollableScrollPhysics(),
+                      itemCount: _suggestedLocations.length,
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        childAspectRatio: 0.75,
                       ),
-                    );
-                  },
-                ),
+                      itemBuilder: (context, index) {
+                        final item = _suggestedLocations[index];
+                        return _buildTravelCard(item);
+                      },
+                    ),
+                ],
               ),
+              )
             ),
             if (noDataFound) ...[
               const Padding(
@@ -565,6 +661,52 @@ Future<void> _loadTravelItemsWithFilters({
       ),
     );
   }
+
+  Widget _buildTravelCard(Map<String, dynamic> item) {
+    return GestureDetector(
+      onTap: () {
+        final accountId = widget.userProfile['id'].toString();
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => DetailPage(
+              id: item['id'].toString(),
+              accountId: accountId,
+            ),
+          ),
+        );
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            item['imageBytes'] != null
+                ? Image.memory(item['imageBytes'], fit: BoxFit.cover)
+                : Image.network(
+                    _getFallbackImage(item['interest'] ?? _userInterest ?? ''),
+                    fit: BoxFit.cover,
+                  ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                width: double.infinity,
+                color: Colors.black.withOpacity(0.4),
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  item['name'] ?? 'Unnamed',
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
 
   Future<dynamic> showFilterBottomSheet(BuildContext context, Map<String, dynamic> userProfile) async {
     String? selectedBudget = userProfile['budgetType'];
@@ -605,12 +747,8 @@ Future<void> _loadTravelItemsWithFilters({
             builder: (context, setModalState) {
               final currentInterest = selectedInterest ?? interestKey;
 
-              final List<String> stylesForInterest = [];
-              if (styleOptions.containsKey(currentInterest.toLowerCase())) {
-                styleOptions[currentInterest.toLowerCase()]!.values.forEach((list) {
-                  stylesForInterest.addAll(list);
-                });
-              }
+              final List<String> stylesForInterest =
+                styleOptions[currentInterest] ?? [];
 
               String? styleValue = stylesForInterest.contains(selectedStyle)
                   ? selectedStyle
@@ -639,13 +777,17 @@ Future<void> _loadTravelItemsWithFilters({
                         onChanged: (value) {
                           setModalState(() {
                             selectedInterest = value;
-                            if (value != null && styleOptions.containsKey(value.toLowerCase())) {
-                              selectedStyle = styleOptions[value.toLowerCase()]!.values.expand((list) => list).first;
+                            if (value != null && styleOptions.containsKey(value)) {
+                              // pick the first style from the list
+                              selectedStyle = styleOptions[value]!.isNotEmpty
+                                  ? styleOptions[value]!.first
+                                  : null;
                             } else {
                               selectedStyle = null;
                             }
                           });
                         },
+
                       ),
                     ),
                     DropdownButtonFormField<String>(

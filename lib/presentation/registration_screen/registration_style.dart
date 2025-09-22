@@ -30,70 +30,29 @@ String selectedBudget = '';
     ];
 
   final Map<String, List<String>> styleOptions = {
-    "Nature - Preferred Types": [
-      "Mountains & Hills",
-      "Beaches & Islands",
-      "Forests & Parks",
-      "Waterfalls & Rivers"
-    ],
-    "Nature - Activity Style": [
-      "Nature Walks / Light Hiking",
-      "Camping / Eco-Stays",
-      "Wildlife Watching",
-      "Scenic Photography"
-    ],
-    "Nature - Vibe ": [
-      "Quiet & Remote",
+    "Nature": [
       "Adventurous",
-      "Relaxing Picnic Spots"
+      "Relaxing",
+      "Exploring",
+      "Family-friendly"
     ],
-    "Historical - Preferred Sites ": [
-      "Ancient Temples / Ruins",
-      "Forts & Palaces",
-      "Religious Heritage Sites",
-      "Museums & Galleries"
+    "Historical": [
+      "Adventurous",
+      "Relaxing",
+      "Exploring",
+      "Family-friendly"
     ],
-    "Historical - Tour Type": [
-      "Local Guided Tour",
-      "DIY Exploration"
+    "Leisure": [
+      "Adventurous",
+      "Relaxing",
+      "Exploring",
+      "Family-friendly"
     ],
-    "Historical - Cultural Add-ons ": [
-      "Traditional Food",
-      "Cultural Performances",
-      "Heritage Crafts / Souvenirs"
-    ],
-    "Leisure - Preferred Spot ": [
-      "Hangout",
-      "Nature",
-      "Sport / Physical",
-      "Shopping"
-    ],
-    "Leisure - Pace of Travel": [
-      "Historical",
-      "Nature",
-      "Urban"
-    ],
-    "Leisure - Food & Drink": [
-      "Fine Dining",
-      "Eatery/Cafe/Bar",
-      "High Tea"
-    ],
-    "Urban - What You Love in Cities": [
-      "Shopping Streets",
-      "Street Art",
-      "Food Markets",
-      "City Views"
-    ],
-    "Urban - Night Activity Style": [
-      "Live Music",
-      "Night Markets",
-      "Night Photography",
-      "Prefer Early Nights"
-    ],
-    "Urban - Urban Experiences": [
-      "Local Walks",
-      "AR Tours",
-      "Cooking Class"
+    "Urban": [
+      "Adventurous",
+      "Relaxing",
+      "Exploring",
+      "Family-friendly"
     ],
   };
 

@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'add_destination_page.dart';
 import '../homepage/detail_page/detail_page.dart';
 
 class DiscoverPage extends StatefulWidget {
@@ -18,7 +17,7 @@ class DiscoverPage extends StatefulWidget {
 class _DiscoverPageState extends State<DiscoverPage> {
   List<Map<String, dynamic>> destinations = [];
   bool _isLoading = true;
-
+  String _searchQuery = '';
   // 🔹 Paging variables
   int _currentPage = 0;
   final int _pageSize = 10;
@@ -142,6 +141,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   @override
   Widget build(BuildContext context) {
+    // 🔹 Apply filtering before building the UI
+    final filteredDestinations = destinations.where((item) {
+      final name = item['name']?.toString().toLowerCase() ?? '';
+      return name.contains(_searchQuery);
+    }).toList();
+    
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -168,72 +173,94 @@ class _DiscoverPageState extends State<DiscoverPage> {
               ? const Center(child: Text('No destinations added yet.'))
               : Padding(
                   padding: const EdgeInsets.all(12),
-                  child: GridView.builder(
-                    controller: _scrollController,
-                    itemCount: destinations.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 0.75,
+                  child: Column(
+              children: [
+                // 🔹 Search Bar
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade200,
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextField(
+                    decoration: const InputDecoration(
+                      hintText: "Search",
+                      border: InputBorder.none,
                     ),
-                    itemBuilder: (context, index) {
-                      final item = destinations[index];
-                      return GestureDetector(
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => DetailPage(
-                              id: item['id'],
-                              accountId: widget.userProfile['id'].toString(),
-                            ),
-                          ),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              item['imageBytes'] != null
-                                  ? Image.memory(
-                                      item['imageBytes'],
-                                      fit: BoxFit.cover,
-                                    )
-                                  : Image.network(
-                                      _getFallbackImage(item['interest']),
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (context, error, stackTrace) =>
-                                          Image.network(
-                                        _getFallbackImage(item['interest']),
-                                        fit: BoxFit.cover,
-                                      ),
-                                    ),
-                              Align(
-                                alignment: Alignment.bottomCenter,
-                                child: Container(
-                                  width: double.infinity,
-                                  color: Colors.black.withOpacity(0.4),
-                                  padding: const EdgeInsets.symmetric(
-                                      vertical: 8, horizontal: 8),
-                                  child: Text(
-                                    item['name'],
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                    softWrap: true,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
+                    onChanged: (value) {
+                      setState(() {
+                        _searchQuery = value.toLowerCase();
+                      });
                     },
                   ),
                 ),
+                const SizedBox(height: 12),
+
+                // 🔹 Destination Grid (use filteredDestinations instead of all)
+                    Expanded(
+                      child: GridView.builder(
+                        controller: _scrollController,
+                        itemCount: filteredDestinations.length,
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.75,
+                        ),
+                        itemBuilder: (context, index) {
+                          final item = filteredDestinations[index];
+                          return GestureDetector(
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => DetailPage(
+                                  id: item['id'],
+                                  accountId: widget.userProfile['id'].toString(),
+                                ),
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  item['imageBytes'] != null
+                                      ? Image.memory(item['imageBytes'],
+                                          fit: BoxFit.cover)
+                                      : Image.network(
+                                          _getFallbackImage(item['interest']),
+                                          fit: BoxFit.cover,
+                                        ),
+                                  Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: Container(
+                                      width: double.infinity,
+                                      color: Colors.black.withOpacity(0.4),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 8, horizontal: 8),
+                                      child: Text(
+                                        item['name'],
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                        softWrap: true,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              )
     );
   }
 }
