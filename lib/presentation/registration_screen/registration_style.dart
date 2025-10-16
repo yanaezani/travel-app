@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:awesome_dialog/awesome_dialog.dart'; 
 import 'dart:convert';
 import 'package:mobile_travel_app/presentation/login_screen/login_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class StyleSelectionPage extends StatefulWidget {
   final String name;
@@ -30,30 +31,10 @@ String selectedBudget = '';
     ];
 
   final Map<String, List<String>> styleOptions = {
-    "Nature": [
-      "Adventurous",
-      "Relaxing",
-      "Exploring",
-      "Family-friendly"
-    ],
-    "Historical": [
-      "Adventurous",
-      "Relaxing",
-      "Exploring",
-      "Family-friendly"
-    ],
-    "Leisure": [
-      "Adventurous",
-      "Relaxing",
-      "Exploring",
-      "Family-friendly"
-    ],
-    "Urban": [
-      "Adventurous",
-      "Relaxing",
-      "Exploring",
-      "Family-friendly"
-    ],
+    "Nature": [ "Adventurous", "Relaxing","Exploring","Family-friendly"],
+    "Historical": ["Adventurous","Relaxing","Exploring","Family-friendly"],
+    "Leisure": ["Adventurous","Relaxing","Exploring","Family-friendly"],
+    "Urban": ["Adventurous","Relaxing","Exploring","Family-friendly"],
   };
 
   final Set<String> selectedStyles = {};
@@ -76,11 +57,26 @@ String selectedBudget = '';
       required String budget,
     }
   ) async {
-    
+    //added on 20251013
+    final prefs = await SharedPreferences.getInstance();
+    final apiDomain = prefs.getString('apiDomain');
+
+    if (apiDomain == null || apiDomain.isEmpty) {
+      AwesomeDialog(
+        context: context,
+        dialogType: DialogType.error,
+        title: 'Error',
+        desc: 'API domain not set. Please restart the app.',
+        btnOkOnPress: () {},
+      ).show();
+      return;
+    }
+
     final styleString = selectedStyles.join(', ');
     final interestString = widget.selectedInterests.join(', ');
 
-    final url = Uri.parse('http://167.172.73.168:8081/api/account/sign-up');
+    // final url = Uri.parse('http://167.172.73.168:8081/api/account/sign-up');
+    final url = Uri.parse('$apiDomain/api/account/sign-up');
 
     final body = jsonEncode({
       "data": {

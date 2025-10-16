@@ -23,6 +23,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
   final int _pageSize = 10;
   bool _isFetchingMore = false;
 
+  Future<String> _getBaseUrl() async {
+      final prefs = await SharedPreferences.getInstance();
+      final domain = prefs.getString('apiDomain') ?? '';
+      return domain.isNotEmpty ? domain : 'http://167.172.73.168:8081'; // fallback
+    }
+
   // 🔹 Scroll controller
   final ScrollController _scrollController = ScrollController();
 
@@ -46,9 +52,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
   Future<void> _loadDestinations({bool append = false}) async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('authToken');
-
+    final baseUrl = await _getBaseUrl();
+    // final url = Uri.parse(
+    //     'http://167.172.73.168:8081/api/location/list?page=$_currentPage&size=$_pageSize');
     final url = Uri.parse(
-        'http://167.172.73.168:8081/api/location/list?page=$_currentPage&size=$_pageSize');
+         '$baseUrl/api/location/list?page=$_currentPage&size=$_pageSize');
+    
     try {
       final response = await http.get(
         url,
@@ -71,7 +80,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           Uint8List? imageBytes;
           if (imageId != null) {
             final imageResp = await http.get(
-              Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
+              Uri.parse('$baseUrl/api/file/fetch?id=$imageId'),
               headers: {
                 'Content-Type': 'application/json',
                 'Cookie': 'active=false; token=$token',

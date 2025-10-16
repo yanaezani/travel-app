@@ -1,16 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_travel_app/presentation/splash_screen/splashScreen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'core/app_export.dart';
+import 'package:mobile_travel_app/presentation/api_domain_screen.dart';
+
 
 var globalMessengerKey = GlobalKey<ScaffoldMessengerState>();
-void main() {
+void main() async{
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  runApp(MyApp());
+  
+  // Load SharedPreferences
+  final prefs = await SharedPreferences.getInstance();
+  final String? domain = prefs.getString('apiDomain');
+  print("DEBUG >> saved domain: $domain");
+  // runApp(MyApp());
+  runApp(MyApp(initialScreen: domain == null ? ApiDomainScreen() : SplashScreens()));
 }
 
 class MyApp extends StatelessWidget {
+  final Widget initialScreen;
+  const MyApp({Key? key, required this.initialScreen}) : super(key: key);
+  
   @override
   Widget build(BuildContext context) {
     return Sizer(
@@ -19,7 +31,8 @@ class MyApp extends StatelessWidget {
           title: 'yanaezani_s_application',
           debugShowCheckedModeBanner: false,
           //initialRoute: AppRoutes.homepage,
-          home: SplashScreens(),
+          // home: SplashScreens(),
+          home: initialScreen,
           routes: AppRoutes.routes,
           builder: (context, child) {
             return MediaQuery(

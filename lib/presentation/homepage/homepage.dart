@@ -15,7 +15,7 @@ class HomePageScreen extends StatefulWidget {
 
 class TravelHomePage extends State<HomePageScreen> {
   int _currentPage = 0;
-  final int _pageSize = 20;
+  final int _pageSize = 6;
   bool _isFetchingMore = false;
   bool _hasMore = true;
 
@@ -30,6 +30,12 @@ class TravelHomePage extends State<HomePageScreen> {
   List<Map<String, dynamic>> travelItems = [];
   bool _isLoading = true;
   final ScrollController _scrollController = ScrollController();
+
+  Future<String> _getBaseUrl() async {
+  final prefs = await SharedPreferences.getInstance();
+  final domain = prefs.getString('apiDomain') ?? '';
+  return domain.isNotEmpty ? domain : 'http://167.172.73.168:8081'; // fallback
+}
 
   final Map<String, List<String>> styleOptions = {
   "Nature": [
@@ -130,9 +136,12 @@ Future<void> fetchSuggestedLocations({
     final String budgetType = budget ??  profile['budgetType']?.toString() ?? 'Budget';
     final String userInterest = interest ?? profile['interests']?.toString() ?? 'Leisure';
 
-    final url = Uri.parse(
-      'http://167.172.73.168:8081/api/location/list?category=$userInterest&budget=$budgetType&style=$category&rating=3.5&suggest=true&size=6&page=0',
-    );
+    // final url = Uri.parse(
+    //   'http://167.172.73.168:8081/api/location/list?category=$userInterest&budget=$budgetType&style=$category&rating=3.5&suggest=true&size=6&page=0',
+    // );
+
+    final baseUrl = await _getBaseUrl();
+    final url = Uri.parse('$baseUrl/api/location/list?category=$userInterest&budget=$budgetType&style=$style&suggest=false&size=$_pageSize&page=$_currentPage');
 
     print("🎯 Fetching Hidden Gems from: $url");
 
@@ -176,7 +185,8 @@ Future<void> fetchSuggestedLocations({
 
         if (imageId != null) {
           final imageResp = await http.get(
-            Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
+            // Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
+            Uri.parse('$baseUrl/api/file/fetch?id=$imageId'),
             headers: {
               'Content-Type': 'application/json',
               'Cookie': 'active=false; token=$token',
@@ -247,13 +257,15 @@ Future<void> fetchSuggestedLocations({
   }
 
   Future<Map<String, dynamic>?> _fetchUserProfile() async {
+    final baseUrl = await _getBaseUrl();
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('authToken');
 
       print("🔐 Fetching user profile with token: $token");
       final resp = await http.get(
-        Uri.parse('http://167.172.73.168:8081/api/account/fetch'),
+        // Uri.parse('http://167.172.73.168:8081/api/account/fetch'), 
+        Uri.parse('$baseUrl/api/account/fetch'),
         headers: {
           'Content-Type': 'application/json',
           'Cookie': 'active=false; token=$token',
@@ -291,9 +303,13 @@ Future<void> fetchSuggestedLocations({
 
     try {
       for (String style in styleList) {
-        final url = Uri.parse(
-          'http://167.172.73.168:8081/api/location/list?category=$userInterest&budget=$budgetType&style=$style&suggest=false&size=$_pageSize&page=$_currentPage',
-        );
+        // final url = Uri.parse(
+        //   'http://167.172.73.168:8081/api/location/list?category=$userInterest&budget=$budgetType&style=$style&suggest=false&size=$_pageSize&page=$_currentPage',
+        // );
+
+        final baseUrl = await _getBaseUrl();
+        final url = Uri.parse('$baseUrl/api/location/list?category=$userInterest&budget=$budgetType&style=$style&suggest=false&size=$_pageSize&page=$_currentPage');
+
         // print("🌐 Fetching travel items for style: $style, URL: $url");
 
         final resp = await http.get(
@@ -315,7 +331,8 @@ Future<void> fetchSuggestedLocations({
             Uint8List? imageBytes;
             if (imageId != null) {
               final imageResp = await http.get(
-                Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
+                // Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
+                Uri.parse('$baseUrl/api/file/fetch?id=$imageId'),
                 headers: {
                   'Content-Type': 'application/json',
                   'Cookie': 'active=false; token=$token',
@@ -398,9 +415,12 @@ Future<void> _loadTravelItemsWithFilters({
   try {
     // For each style fetch data from backend
     for (String s in styleList) {
-      final url = Uri.parse(
-        'http://167.172.73.168:8081/api/location/list?category=$userInterest&budget=$budgetType&style=$s&suggest=false&size=$_pageSize&page=$_currentPage',
-      );
+      // final url = Uri.parse(
+      //   'http://167.172.73.168:8081/api/location/list?category=$userInterest&budget=$budgetType&style=$s&suggest=false&size=$_pageSize&page=$_currentPage',
+      // );
+      final baseUrl = await _getBaseUrl();
+      final url = Uri.parse('$baseUrl/api/location/list?category=$userInterest&budget=$budgetType&style=$s&suggest=false&size=$_pageSize&page=$_currentPage');
+
 
       print("🌐 Fetching filtered travel items for style: $s, URL: $url");
 
@@ -430,7 +450,8 @@ Future<void> _loadTravelItemsWithFilters({
           String? imageId = (imageList != null && imageList.isNotEmpty) ? imageList.first : null;
           if (imageId != null) {
             final imageResp = await http.get(
-              Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
+              // Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
+              Uri.parse('$baseUrl/api/file/fetch?id=$imageId'),
               headers: {
                 'Content-Type': 'application/json',
                 'Cookie': 'active=false; token=$token',

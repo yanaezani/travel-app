@@ -86,21 +86,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   children: [
                     // Sign Up Form
                     _buildSignUpForm(),
-
-                    // Forgot Password Link
-                    SizedBox(height: 15.h),
-                    // Center(
-                    //   child: GestureDetector(
-                    //     onTap: () {
-                    //       // Handle forgot password
-                    //     },
-                    //     child: Text(
-                    //       'Forgot your password?',
-                    //       style: TextStyleHelper.instance.title16SemiBoldInter
-                    //           .copyWith(height: 1.25),
-                    //     ),
-                    //   ),
-                    // ),
                   ],
                 ),
               ),
@@ -121,13 +106,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           textInputType: TextInputType.name,
         ),
 
-        // // Email Input
-        // CustomEditText(
-        //   controller: emailController,
-        //   hintText: 'Email',
-        //   textInputType: TextInputType.emailAddress,
-        // ),
-
         // Password Input
         CustomPasswordField(
           controller: passwordController,
@@ -138,36 +116,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           controller: confirmPasswordController,
           placeholder: 'Confirm Password',
         ), 
-        // Newsletter Checkbox
-        // Row(
-        //   crossAxisAlignment: CrossAxisAlignment.start,
-        //   children: [
-        //     Container(
-        //       width: 16.h,
-        //       height: 16.h,
-        //       child: Checkbox(
-        //         value: isNewsletterChecked,
-        //         onChanged: (value) {
-        //           // Handle checkbox change
-        //         },
-        //         activeColor: appTheme.colorFF0F4C,
-        //         side: BorderSide(color: appTheme.colorFFE7E7, width: 1.h),
-        //         shape: RoundedRectangleBorder(
-        //           borderRadius: BorderRadius.circular(4.h),
-        //         ),
-        //       ),
-        //     ),
-        //     SizedBox(width: 8.h),
-        //     Expanded(
-        //       child: Text(
-        //         'I would like to receive your newsletter and other promotional information.',
-        //         style: TextStyleHelper.instance.body14RegularInter.copyWith(
-        //           height: 1.14,
-        //         ),
-        //       ),
-        //     ),
-        //   ],
-        // ),
         SizedBox(height: 16.h),
         // Sign Up Button
         GestureDetector(

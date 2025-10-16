@@ -60,13 +60,27 @@ final List<Map<String, dynamic>> allFacilities = [
   {'key': 'tubAvailable', 'label': 'Tub', 'icon': Icons.bathtub},
   {'key': 'swimmingPool', 'label': 'Pool', 'icon': Icons.pool},
 ];
- 
+
+ Future<String> getApiDomain() async {
+  final prefs = await SharedPreferences.getInstance();
+  return prefs.getString('apiDomain') ?? 'http://167.172.73.168:8081';
+}
+
 Future<void> fetchDetail() async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
 
+  // final response = await http.get(
+  //   Uri.parse('http://167.172.73.168:8081/api/location/fetch?id=${widget.id}'),
+  //   headers: {
+  //     'Content-Type': 'application/json',
+  //     'Cookie': 'token=$token',
+  //   },
+  // );
+
+  final baseUrl = await getApiDomain();
   final response = await http.get(
-    Uri.parse('http://167.172.73.168:8081/api/location/fetch?id=${widget.id}'),
+    Uri.parse('$baseUrl/api/location/fetch?id=${widget.id}'),
     headers: {
       'Content-Type': 'application/json',
       'Cookie': 'token=$token',
@@ -108,7 +122,7 @@ Future<void> fetchDetail() async {
 
     for (var imageId in imageList) {
       final imageResponse = await http.get(
-        Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
+        Uri.parse('$baseUrl/api/file/fetch?id=$imageId'),
         headers: {
           'Content-Type': 'application/json',
           'Cookie': 'token=$token',
@@ -143,9 +157,11 @@ Future<void> fetchSuggestedLocations() async {
 
   final String currentLocationId = _id;
   final double roundedRating = (_rating * 2).round() / 2; 
+  final baseUrl = await getApiDomain();
+  
 // for (var rating in ratingRange) {
   final url = Uri.parse(
-    'http://167.172.73.168:8081/api/location/list?category=$_category&budget=$_budget&style=$_interest&rating=$roundedRating&suggest=true&size=2&page=0'
+    '$baseUrl/api/location/list?category=$_category&budget=$_budget&style=$_interest&rating=$roundedRating&suggest=true&size=2&page=0'
   );
 
   print("🎯 Fetching suggestions from: $url");
@@ -226,8 +242,10 @@ Future<Uint8List?> fetchSuggestionImage(String imageId) async {
 Future<void> addToFavourite() async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
+  final baseUrl = await getApiDomain();
   print('🪪 Token: $token');
-  final url = Uri.parse('http://167.172.73.168:8081/api/favourite/add');
+  // final url = Uri.parse('http://167.172.73.168:8081/api/favourite/add');
+  final url = Uri.parse('$baseUrl/api/favourite/add');
 
   final response = await http.post(
     url,
@@ -260,9 +278,9 @@ Future<void> removeFromFavourite() async {
   }
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
-
-  final url = Uri.parse('http://167.172.73.168:8081/api/favourite/delete');
-
+  final baseUrl = await getApiDomain();
+  // final url = Uri.parse('http://167.172.73.168:8081/api/favourite/delete');
+  final url = Uri.parse('$baseUrl/api/favourite/delete');
   final request = http.Request("DELETE", url);
   request.headers.addAll({
     'Content-Type': 'application/json',
@@ -302,9 +320,9 @@ String? favouriteId;
 Future<void> checkIfFavorited() async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
-
-  final url = Uri.parse('http://167.172.73.168:8081/api/favourite/list');
-
+  final baseUrl = await getApiDomain();
+  // final url = Uri.parse('http://167.172.73.168:8081/api/favourite/list');
+  final url = Uri.parse('$baseUrl/api/favourite/list');
   final response = await http.get(
     url,
     headers: {

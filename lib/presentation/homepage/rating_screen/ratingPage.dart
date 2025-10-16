@@ -28,6 +28,12 @@ class _RatingPageState extends State<RatingPage> {
     1: 0,
   };
 
+Future<String> _getBaseUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    final domain = prefs.getString('apiDomain') ?? '';
+    return domain.isNotEmpty ? domain : 'http://167.172.73.168:8081'; // fallback
+  }
+
 
 Future<void> _submitReview({
   required String accountId,
@@ -38,8 +44,9 @@ Future<void> _submitReview({
 }) async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken'); // Use your stored JWT token
-
-  final url = Uri.parse('http://167.172.73.168:8081/api/review/create');
+  final baseUrl = await _getBaseUrl();
+  // final url = Uri.parse('http://167.172.73.168:8081/api/review/create');
+  final url = Uri.parse('$baseUrl/api/review/create');
 
   final body = jsonEncode({
     "data": {
@@ -87,9 +94,10 @@ Future<void> fetchReviews() async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
   final locationId = widget.locationId;
-
+  final baseUrl = await _getBaseUrl();
   final url = Uri.parse(
-    'http://167.172.73.168:8081/api/review/list?locationId=$locationId',
+    // 'http://167.172.73.168:8081/api/review/list?locationId=$locationId',
+    '$baseUrl/api/review/list?locationId=$locationId',
   );
 
   final response = await http.get(
@@ -144,9 +152,9 @@ List<Map<String, dynamic>> fetchedReviews = [];
 Future<Map<String, dynamic>?> fetchLocationDetails() async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
-
-  final url = Uri.parse('http://167.172.73.168:8081/api/location/fetch?id=${widget.locationId}');
-
+  final baseUrl = await _getBaseUrl();
+  // final url = Uri.parse('http://167.172.73.168:8081/api/location/fetch?id=${widget.locationId}');
+  final url = Uri.parse('$baseUrl/api/location/fetch?id=${widget.locationId}');
   final response = await http.get(
     url,
     headers: {
@@ -166,7 +174,7 @@ Future<Map<String, dynamic>?> fetchLocationDetails() async {
 Future<void> updateLocationRating(double newRating) async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
-
+  final baseUrl = await _getBaseUrl();
   // Fetch existing location details
   final locationData = await fetchLocationDetails();
   if (locationData == null) return;
@@ -174,7 +182,8 @@ Future<void> updateLocationRating(double newRating) async {
   // Update the rating value
   locationData['rating'] = newRating;
 
-  final url = Uri.parse('http://167.172.73.168:8081/api/location/update');
+  // final url = Uri.parse('http://167.172.73.168:8081/api/location/update');
+  final url = Uri.parse('$baseUrl/api/location/update');
 
   final response = await http.post(
     url,

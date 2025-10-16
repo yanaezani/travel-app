@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_travel_app/presentation/api_domain_screen.dart';
 import 'package:mobile_travel_app/presentation/registration_screen/registration_screen.dart';
 import 'package:mobile_travel_app/theme/text_style_helper.dart';
 import 'package:mobile_travel_app/theme/theme_helper.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SplashScreens extends StatefulWidget {
   const SplashScreens({super.key});
@@ -20,6 +22,26 @@ class _SplashScreensState extends State<SplashScreens> {
     SplashPage(image: 'assets/images/splash3.png', title: 'Enjoy your', subtitle: 'Holiday Moments'),
   ];
 
+
+  @override
+  void initState() {
+    super.initState();
+    ApiDomainScreen();
+  }
+/// 🔍 Check if API domain is saved
+  Future<void> _checkApiDomain() async {
+    final prefs = await SharedPreferences.getInstance();
+    final apiDomain = prefs.getString('apiDomain');
+
+    if (apiDomain == null || apiDomain.isEmpty) {
+      // If no domain found, go to ApiDomainScreen
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ApiDomainScreen()),
+      );
+    }
+  }
+  
   void _nextPage() {
     if (_currentPage < splashPages.length - 1) {
       _pageController.nextPage(duration: Duration(milliseconds: 300), curve: Curves.easeInOut);

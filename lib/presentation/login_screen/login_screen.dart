@@ -11,7 +11,6 @@ import 'dart:convert';
 
 class LoginScreen extends StatefulWidget{
   LoginScreen({Key? key}) : super(key: key);
-
     @override
     State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -22,13 +21,30 @@ class _LoginScreenState extends State<LoginScreen> {
   TextEditingController passwordController = TextEditingController();
 
   Future<String?> login(String username, String password) async {
-    final url = Uri.parse('http://167.172.73.168:8081/api/account/authenticate');
-    final body = jsonEncode({
-      "data": {
-        "username": username,
-        "password": password,
+    final prefs = await SharedPreferences.getInstance();
+    final savedDomain = prefs.getString('apiDomain');
+    if (savedDomain == null || savedDomain.isEmpty) {
+        AwesomeDialog(
+          context: context,
+          dialogType: DialogType.error,
+          animType: AnimType.rightSlide,
+          title: 'Error',
+          desc: 'No API domain found. Please set it first.',
+          btnOkOnPress: () {},
+        ).show();
+        return null;
       }
-    });
+
+    // final url = Uri.parse('http://167.172.73.168:8081/api/account/authenticate');
+      final url = Uri.parse('$savedDomain/api/account/authenticate');
+
+      final body = jsonEncode({
+        "data": {
+          "username": username,
+          "password": password,
+        }
+      });
+
      final response = await http.post(
       url,
       headers: {'Content-Type': 'application/json'},
@@ -36,12 +52,16 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       final data = jsonDecode(response.body);
+
       print("🔐 Full login response: ${response.body}");
+
       final result = data['data']['result'];
+
       if (result != null && result.toString().startsWith('eyJ')) {
         final token = result;
          //Save the token
         final prefs = await SharedPreferences.getInstance();
+
         await prefs.setString('authToken', token);
         print("✅ Token saved: $token");
 
@@ -81,24 +101,52 @@ class _LoginScreenState extends State<LoginScreen> {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
 
-  final response = await http.get(
-    Uri.parse('http://167.172.73.168:8081/api/account/fetch'),
-    headers: {
-      'Content-Type': 'application/json',
-      'Cookie': 'token=$token',
-    },
-  );
-
-  print("📦 Response status: ${response.statusCode}");
-
-  if (response.statusCode == 200) {
-    final decoded = jsonDecode(response.body);
-    return decoded['data'];
-  } else {
-    print("❌ Failed to fetch profile: ${response.body}");
+  final savedDomain = prefs.getString('apiDomain');
+  if (savedDomain == null || savedDomain.isEmpty) {
+    print("❌ No API domain found in SharedPreferences.");
     return null;
   }
-  
+
+  // final response = await http.get(
+  //   Uri.parse('http://167.172.73.168:8081/api/account/fetch'),
+  //   headers: {
+  //     'Content-Type': 'application/json',
+  //     'Cookie': 'token=$token',
+  //   },
+  // );
+
+  // print("📦 Response status: ${response.statusCode}");
+
+  // if (response.statusCode == 200) {
+  //   final decoded = jsonDecode(response.body);
+  //   return decoded['data'];
+  // } else {
+  //   print("❌ Failed to fetch profile: ${response.body}");
+  //   return null;
+  // }
+
+    try {
+      final response = await http.get(
+        Uri.parse('$savedDomain/api/account/fetch'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Cookie': 'token=$token',
+        },
+      );
+
+      print("📦 Response status: ${response.statusCode}");
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        return decoded['data'];
+      } else {
+        print("❌ Failed to fetch profile: ${response.body}");
+        return null;
+      }
+    } catch (e) {
+      print("⚠️ Error fetching profile: $e");
+      return null;
+    }
 }
 
   Widget build(BuildContext context) {

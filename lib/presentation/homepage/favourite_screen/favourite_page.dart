@@ -27,9 +27,9 @@ class _FavouritePageState extends State<FavouritePage> {
   Future<void> _loadFavourites() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('authToken');
-
-    final url = Uri.parse('http://167.172.73.168:8081/api/favourite/list');
-
+     final domain = prefs.getString('apiDomain');
+    // final url = Uri.parse('http://167.172.73.168:8081/api/favourite/list');
+    final url = Uri.parse('$domain/api/favourite/list');
     try {
       final response = await http.get(
         url,
@@ -48,7 +48,8 @@ class _FavouritePageState extends State<FavouritePage> {
         for (var fav in favList) {
           final locationId = fav['locationId'];
           final detailResp = await http.get(
-            Uri.parse('http://167.172.73.168:8081/api/location/fetch?id=$locationId'),
+            // Uri.parse('http://167.172.73.168:8081/api/location/fetch?id=$locationId'),
+            Uri.parse('$domain/api/location/fetch?id=$locationId'),
             headers: {
               'Content-Type': 'application/json',
               'Cookie': 'active=false; token=$token',
@@ -64,7 +65,8 @@ class _FavouritePageState extends State<FavouritePage> {
             if (imageList != null && imageList.isNotEmpty) {
               final imageId = imageList.first;
               final imageResponse = await http.get(
-                Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
+                // Uri.parse('http://167.172.73.168:8081/api/file/fetch?id=$imageId'),
+                Uri.parse('$domain/api/file/fetch?id=$imageId'),
                 headers: {
                   'Content-Type': 'application/json',
                   'Cookie': 'token=$token',
