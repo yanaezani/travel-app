@@ -952,7 +952,7 @@ Future<void> _loadTravelItemsWithFilters({
                     DropdownButtonFormField<String>(
                       value: selectedBudget,
                       decoration: const InputDecoration(labelText: "Select Budget"),
-                      items: ['Budget', 'Mid-range', 'Luxury']
+                      items: ['Budget', 'Moderate', 'Luxury']
                           .map((budget) => DropdownMenuItem(value: budget, child: Text(budget)))
                           .toList(),
                       onChanged: (value) {

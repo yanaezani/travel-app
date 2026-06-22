@@ -22,6 +22,8 @@ class _ProfilePageScreenState extends State<ProfilePageScreen>{
   String username = ''; String style = ''; String password = ''; String interest = ''; 
 
   File? _pickedImage;
+
+  
   String profileImageUrl = 'http://167.172.73.168:8081/api/logo/fetch'; // default fetch URL
   final ImagePicker _picker = ImagePicker();
   late Map<String, dynamic> userProfile;
@@ -95,8 +97,12 @@ Future<String?> signout() async {
   final token = prefs.getString('authToken');
   final jsessionid = prefs.getString('jsessionid');
 
+  final savedDomain = prefs.getString('apiDomain');
+final uploadUrl = Uri.parse('$savedDomain/api/logo/upload');
+
+
   final response = await http.get(
-    Uri.parse('http://167.172.73.168:8081/api/account/sign-out'),
+    Uri.parse('$savedDomain/api/account/sign-out'),
     headers: {
       'Content-Type': 'application/json',
       'Cookie': 'JSESSIONID=$jsessionid; active=false; token=$token',
@@ -144,7 +150,13 @@ Future<bool> _deleteCurrentProfileImage() async {
     return false;
   }
 
-  final deleteUrl = Uri.parse('http://167.172.73.168:8081/api/logo/delete');
+  // final deleteUrl = Uri.parse('http://167.172.73.168:8081/api/logo/delete');
+  // final prefs = await SharedPreferences.getInstance();
+  final savedDomain = prefs.getString('apiDomain');
+  if (savedDomain == null || savedDomain.isEmpty) return false;
+
+  final deleteUrl = Uri.parse('$savedDomain/api/logo/delete');
+
 
   try {
     final response = await http.delete(deleteUrl, headers: {
@@ -182,7 +194,13 @@ if (pickedFile != null && token != null) {
     return;
   }
   
-  final uploadUrl = Uri.parse('http://167.172.73.168:8081/api/logo/upload');
+  // final uploadUrl = Uri.parse('http://167.172.73.168:8081/api/logo/upload');
+  final prefs = await SharedPreferences.getInstance();
+  final savedDomain = prefs.getString('apiDomain');
+  if (savedDomain == null || savedDomain.isEmpty) return;
+
+final uploadUrl = Uri.parse('$savedDomain/api/logo/upload');
+
   final request = http.MultipartRequest('POST', uploadUrl);
 
   // Add image file
@@ -233,7 +251,17 @@ Future<void> _checkProfileImage() async {
 final prefs = await SharedPreferences.getInstance();
 final token = prefs.getString('authToken');
 
-final url = Uri.parse('http://167.172.73.168:8081/api/logo/fetch');
+// final url = Uri.parse('http://167.172.73.168:8081/api/logo/fetch');
+final savedDomain = prefs.getString('apiDomain');
+if (savedDomain == null || savedDomain.isEmpty) return;
+
+final url = Uri.parse('$savedDomain/api/logo/fetch');
+
+// final response = await http.get(url, headers: {
+//   'Content-Type': 'application/json',
+//   'Cookie': 'active=false; token=$token',
+// });
+
 
 print("🧪 Fetching image with headers:");
 print("Cookie: active=true; token=$token");
@@ -276,11 +304,13 @@ Future<void> updateProfileToBackend(Map<String, dynamic> updatedFields) async {
   print("🔄 Sending update request to backend...");
     print("📦 Body: $requestBody");
     print("Request body to backend:\n${jsonEncode({'data': updatedProfile})}");
+  final savedDomain = prefs.getString('apiDomain');
 
 
 
     final response = await http.post(
-      Uri.parse("http://167.172.73.168:8081/api/account/update"),
+      // Uri.parse("http://167.172.73.168:8081/api/account/update"),
+      Uri.parse("$savedDomain/api/account/update"),
       headers: {
         'Content-Type': 'application/json',
         'Cookie': 'active=false; token=$token',
@@ -328,12 +358,48 @@ Future<void> updateProfileToBackend(Map<String, dynamic> updatedFields) async {
     }
   }
   bool isLoading = true;
+// Future<void> _fetchLatestProfile() async {
+//   final prefs = await SharedPreferences.getInstance();
+//   final token = prefs.getString('authToken');
+
+//   final response = await http.get(
+//     Uri.parse('http://167.172.73.168:8081/api/account/fetch'),
+//     headers: {
+//       'Content-Type': 'application/json',
+//       'Cookie': 'active=false; token=$token',
+//     },
+//   );
+
+//   if (response.statusCode == 200) {
+//     final responseData = jsonDecode(response.body);
+//     setState(() {
+//       userProfile = responseData['data'];
+//       username = userProfile['username'] ?? '';
+//       interest = userProfile['interests'] ?? '';
+//       style = userProfile['style'] ?? '';
+//       budget = double.tryParse(userProfile['budget']?.toString() ?? '0') ?? 0;
+//       budgetType = userProfile['budgetType'] ?? 'Budget';
+//       isLoading = false;
+//     });
+//   } else {
+//     print("❌ Failed to fetch profile: ${response.statusCode}");
+//     setState(() => isLoading = false);
+//   }
+// }
+
 Future<void> _fetchLatestProfile() async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
+  final savedDomain = prefs.getString('apiDomain');
+
+  if (savedDomain == null || savedDomain.isEmpty) {
+    print("❌ No API domain found in SharedPreferences.");
+    setState(() => isLoading = false);
+    return;
+  }
 
   final response = await http.get(
-    Uri.parse('http://167.172.73.168:8081/api/account/fetch'),
+    Uri.parse('$savedDomain/api/account/fetch'),
     headers: {
       'Content-Type': 'application/json',
       'Cookie': 'active=false; token=$token',
@@ -356,6 +422,7 @@ Future<void> _fetchLatestProfile() async {
     setState(() => isLoading = false);
   }
 }
+
 
 // @override
 // void initState() {
@@ -700,7 +767,7 @@ void initState() {
 
 }
 
-  @override
+  @override 
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: Duration(milliseconds: 500),
@@ -890,7 +957,7 @@ class BudgetOptionCard extends StatefulWidget {
 class _BudgetOptionCardState extends State<BudgetOptionCard> {
   bool _isExpanded = false;
   late String _selectedType;
-  final List<String> _types = ['Budget', 'Mid-range', 'Luxury'];
+  final List<String> _types = ['Budget', 'Moderate', 'Luxury'];
 
   @override
   void initState() {

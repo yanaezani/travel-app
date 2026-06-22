@@ -35,6 +35,25 @@ Future<String> _getBaseUrl() async {
   }
 
 
+void _showDebugDialog(String title, String message) {
+  showDialog(
+    context: context,
+    builder: (_) => AlertDialog(
+      title: Text(title),
+      content: SingleChildScrollView(
+        child: Text(message),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Close"),
+        ),
+      ],
+    ),
+  );
+}
+
+
 Future<void> _submitReview({
   required String accountId,
   required String locationId,
@@ -64,6 +83,7 @@ Future<void> _submitReview({
       headers: {
         'Content-Type': 'application/json',
         'Cookie': 'active=false; token=$token'
+        
       },
       body: body,
     );
@@ -78,9 +98,22 @@ Future<void> _submitReview({
     } else {
       print("❌ Failed: ${resp.statusCode}");
       print("Response: ${resp.body}");
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Failed to submit review")),
-      );
+        _showDebugDialog(
+          "Review Submission Failed",
+          "Status: ${resp.statusCode}\nBody: ${resp.body}\nToken: $token",
+        );
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text("Failed to submit review")),
+      // );
+      // ScaffoldMessenger.of(context).showSnackBar(
+      // SnackBar(
+      //   content: Text(
+      //     "Failed to submit review: ${resp.statusCode} - ${resp.body}, ${token}, ${baseUrl}",
+      //     maxLines: 3,
+      //   ),
+      //   backgroundColor: Colors.red,
+      // ),
+    // );
     }
   } catch (e) {
     print("❌ Error: $e");
@@ -154,6 +187,7 @@ Future<Map<String, dynamic>?> fetchLocationDetails() async {
   final token = prefs.getString('authToken');
   final baseUrl = await _getBaseUrl();
   // final url = Uri.parse('http://167.172.73.168:8081/api/location/fetch?id=${widget.locationId}');
+  
   final url = Uri.parse('$baseUrl/api/location/fetch?id=${widget.locationId}');
   final response = await http.get(
     url,
@@ -162,6 +196,9 @@ Future<Map<String, dynamic>?> fetchLocationDetails() async {
       'Cookie': 'token=$token',
     },
   );
+
+print('Submitting to: $baseUrl/api/review/create');
+print('Token: $token');
 
   if (response.statusCode == 200) {
     final json = jsonDecode(response.body);

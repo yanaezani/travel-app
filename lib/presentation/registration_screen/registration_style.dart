@@ -26,7 +26,7 @@ class _StyleSelectionPageState extends State<StyleSelectionPage> {
 String selectedBudget = '';
    final List<String> budgetOptions = [
       'Budget',     
-      'Mid-range',  
+      'Moderate',  
       'Luxury',     
     ];
 
@@ -60,6 +60,8 @@ String selectedBudget = '';
     //added on 20251013
     final prefs = await SharedPreferences.getInstance();
     final apiDomain = prefs.getString('apiDomain');
+
+    print("🟦 Entered API Domain in sign up: $apiDomain");
 
     if (apiDomain == null || apiDomain.isEmpty) {
       AwesomeDialog(

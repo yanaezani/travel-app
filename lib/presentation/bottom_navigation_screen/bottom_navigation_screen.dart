@@ -33,12 +33,23 @@ class _BottomNavBarState extends State<BottomNavBar> {
     ];
   }
 
+  Future<String> _getBaseUrl() async {
+  final prefs = await SharedPreferences.getInstance();
+  final domain = prefs.getString('apiDomain') ?? '';
+  return domain.isNotEmpty ? domain : 'http://167.172.73.168:8081';
+}
+
 Future<void> _fetchLatestProfile() async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
 
+
+final baseUrl = await _getBaseUrl();  // get dynamic base URL
+
+
   final response = await http.get(
-    Uri.parse('http://167.172.73.168:8081/api/account/fetch'),
+    // Uri.parse('http://167.172.73.168:8081/api/account/fetch'),
+    Uri.parse('$baseUrl/api/account/fetch'),
     headers: {
       'Content-Type': 'application/json',
       'Cookie': 'active=false; token=$token',

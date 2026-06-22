@@ -70,6 +70,9 @@ class _ApiDomainScreenState extends State<ApiDomainScreen> {
 
   Future<void> _saveDomain() async {
     final domain = _controller.text.trim();
+
+     print("🟦 Entered API Domain: $domain");
+
     if (domain.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("⚠️ Please enter a valid API domain")),

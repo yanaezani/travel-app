@@ -20,88 +20,174 @@ class _LoginScreenState extends State<LoginScreen> {
   TextEditingController nameController = TextEditingController();
   TextEditingController passwordController = TextEditingController();
 
-  Future<String?> login(String username, String password) async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedDomain = prefs.getString('apiDomain');
-    if (savedDomain == null || savedDomain.isEmpty) {
-        AwesomeDialog(
-          context: context,
-          dialogType: DialogType.error,
-          animType: AnimType.rightSlide,
-          title: 'Error',
-          desc: 'No API domain found. Please set it first.',
-          btnOkOnPress: () {},
-        ).show();
-        return null;
-      }
+  // Future<String?> login(String username, String password) async {
+  //   final prefs = await SharedPreferences.getInstance();
+  //   final savedDomain = prefs.getString('apiDomain');
 
-    // final url = Uri.parse('http://167.172.73.168:8081/api/account/authenticate');
-      final url = Uri.parse('$savedDomain/api/account/authenticate');
+  //   print("🟦 Entered API Domain login: $savedDomain");
+  //   final profile = await fetchUserProfile();
+  //   Navigator.pushReplacement(
+  //             context,
+  //             MaterialPageRoute(builder: (context) => BottomNavBar(userProfile: profile!)),
+  //           );
+  //   if (savedDomain == null || savedDomain.isEmpty) {
+  //       AwesomeDialog(
+  //         context: context,
+  //         dialogType: DialogType.error,
+  //         animType: AnimType.rightSlide,
+  //         title: 'Error',
+  //         desc: 'No API domain found. Please set it first.',
+  //         btnOkOnPress: () {},
+  //       ).show();
+  //       return null;
+  //     }
 
-      final body = jsonEncode({
-        "data": {
-          "username": username,
-          "password": password,
-        }
-      });
+  //   // final url = Uri.parse('http://167.172.73.168:8081/api/account/authenticate');
+  //     final url = Uri.parse('$savedDomain/api/account/authenticate');
 
-     final response = await http.post(
-      url,
-      headers: {'Content-Type': 'application/json'},
-      body: body,
-      );
+  //     final body = jsonEncode({
+  //       "data": {
+  //         "username": username,
+  //         "password": password,
+  //       }
+  //     });
 
-      final data = jsonDecode(response.body);
+  //    final response = await http.post(
+  //     url,
+  //     headers: {'Content-Type': 'application/json'},
+  //     body: body,
+  //     );
 
-      print("🔐 Full login response: ${response.body}");
+  //     final data = jsonDecode(response.body);
 
-      final result = data['data']['result'];
+  //     print("🔐 Full login response: ${response.body}");
 
-      if (result != null && result.toString().startsWith('eyJ')) {
-        final token = result;
-         //Save the token
-        final prefs = await SharedPreferences.getInstance();
+  //     final result = data['data']['result'];
 
-        await prefs.setString('authToken', token);
-        print("✅ Token saved: $token");
+  //     if (result != null && result.toString().startsWith('eyJ')) {
+  //       final token = result;
+  //        //Save the token
+  //       final prefs = await SharedPreferences.getInstance();
 
-        // 👇 Fetch profile here
-      final profile = await fetchUserProfile();
+  //       await prefs.setString('authToken', token);
+  //       print("✅ Token saved: $token");
 
-        AwesomeDialog(
-          context: context,
-          dialogType: DialogType.success,
-          animType: AnimType.rightSlide,
-          title: 'Success',
-          desc: 'Login successful!',
-          btnOkOnPress: () {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (context) => BottomNavBar(userProfile: profile!)),
-            );
-          },
-        ).show();
-        return token;
+  //       // 👇 Fetch profile here
+  //     final profile = await fetchUserProfile();
 
-      } else {
-        print("❌ Login failed: ${response.statusCode}");
-        AwesomeDialog(
-          context: context,
-          dialogType: DialogType.error,
-          animType: AnimType.rightSlide,
-          title: 'Login Failed',
-          desc: 'Login failed. Please try again.',
-          btnOkOnPress: () {}, // No navigation, just closes dialog
-        ).show();
-        return null;
-      }
+  //       AwesomeDialog(
+  //         context: context,
+  //         dialogType: DialogType.success,
+  //         animType: AnimType.rightSlide,
+  //         title: 'Success',
+  //         desc: 'Login successful!',
+  //         btnOkOnPress: () {
+  //           Navigator.pushReplacement(
+  //             context,
+  //             MaterialPageRoute(builder: (context) => BottomNavBar(userProfile: profile!)),
+  //           );
+  //         },
+  //       ).show();
+  //       return token;
+
+  //     } else {
+  //       print("❌ Login failed: ${response.statusCode}");
+  //       AwesomeDialog(
+  //         context: context,
+  //         dialogType: DialogType.error,
+  //         animType: AnimType.rightSlide,
+  //         title: 'Login Failed',
+  //         desc: 'Login failed. Please try again.',
+  //         btnOkOnPress: () {}, // No navigation, just closes dialog
+  //       ).show();
+  //       return null;
+  //     }
+  // }
+
+Future<String?> login(String username, String password) async {
+  final prefs = await SharedPreferences.getInstance();
+  final savedDomain = prefs.getString('apiDomain');
+
+  print("🟦 Entered API Domain login: $savedDomain");
+
+  if (savedDomain == null || savedDomain.isEmpty) {
+    AwesomeDialog(
+      context: context,
+      dialogType: DialogType.error,
+      animType: AnimType.rightSlide,
+      title: 'Error',
+      desc: 'No API domain found. Please set it first.',
+      btnOkOnPress: () {},
+    ).show();
+    return null;
   }
+
+  final url = Uri.parse('$savedDomain/api/account/authenticate');
+
+  final body = jsonEncode({
+    "data": {
+      "username": username,
+      "password": password,
+    }
+  });
+
+  final response = await http.post(
+    url,
+    headers: {'Content-Type': 'application/json'},
+    body: body,
+  );
+
+  print("🔐 Full login response: ${response.body}");
+
+  final data = jsonDecode(response.body);
+  final result = data['data']['result'];
+
+  if (result != null && result.toString().startsWith('eyJ')) {
+    
+    // Save token
+    final token = result;
+    await prefs.setString('authToken', token);
+
+    // Fetch user profile AFTER token is saved
+    final profile = await fetchUserProfile();
+
+    AwesomeDialog(
+      context: context,
+      dialogType: DialogType.success,
+      animType: AnimType.rightSlide,
+      title: 'Success',
+      desc: 'Login successful!',
+      btnOkOnPress: () {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => BottomNavBar(userProfile: profile!),
+          ),
+        );
+      },
+    ).show();
+
+    return token;
+
+  } else {
+    AwesomeDialog(
+      context: context,
+      dialogType: DialogType.error,
+      animType: AnimType.rightSlide,
+      title: 'Login Failed',
+      desc: 'Invalid username or password.',
+      btnOkOnPress: () {},
+    ).show();
+    return null;
+  }
+}
 
   Future<Map<String, dynamic>?> fetchUserProfile() async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('authToken');
 
   final savedDomain = prefs.getString('apiDomain');
+
   if (savedDomain == null || savedDomain.isEmpty) {
     print("❌ No API domain found in SharedPreferences.");
     return null;
